@@ -26,10 +26,15 @@ def serialize_search(session: Session, search: Search) -> dict:
         "name": search.name,
         "description": search.description,
         "employees": search.employees or [],
+        "departments": search.departments or [],
         "numbers": search.numbers or [],
         "scenarios": search.scenarios or [],
         "operations": search.operations or [],
         "options": search.options,
+        "direction": search.direction,
+        "is_internal": search.is_internal,
+        "call_status": search.call_status,
+        "only_recorded": search.only_recorded,
         "notifications": bool(search.notifications),
         "created_at": search.created_at,
         "updated_at": search.updated_at,
@@ -43,7 +48,21 @@ def serialize_search(session: Session, search: Search) -> dict:
 
 
 def _payload_to_fields(payload: dict) -> dict:
-    allowed = {"name", "description", "employees", "numbers", "scenarios", "operations", "options", "notifications"}
+    allowed = {
+        "name",
+        "description",
+        "employees",
+        "departments",
+        "numbers",
+        "scenarios",
+        "operations",
+        "options",
+        "direction",
+        "is_internal",
+        "call_status",
+        "only_recorded",
+        "notifications",
+    }
     return {key: value for key, value in payload.items() if key in allowed}
 
 

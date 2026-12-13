@@ -9,6 +9,21 @@ from calls_web.models import Employee, Scenario, ScenarioOperation, User, Virtua
 router = APIRouter(prefix="/admin", tags=["directory"])
 
 
+@router.get("/departments")
+def list_departments(
+    session: Session = Depends(get_session),
+    _user: User = Depends(require_moderator),
+):
+    rows = session.exec(
+        select(User.department)
+        .where(User.department.is_not(None))
+        .where(User.department != "")
+        .distinct()
+        .order_by(User.department)
+    ).all()
+    return [row for row in rows if row]
+
+
 @router.post("/employees")
 def list_employees(
     payload: dict,

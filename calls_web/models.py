@@ -130,10 +130,15 @@ class Search(TimestampMixin, table=True):
     name: str
     description: Optional[str] = None
     employees: Optional[list] = Field(default=None, sa_column=Column(JSON))
+    departments: Optional[list] = Field(default=None, sa_column=Column(JSON))
     numbers: Optional[list] = Field(default=None, sa_column=Column(JSON))
     scenarios: Optional[list] = Field(default=None, sa_column=Column(JSON))
     operations: Optional[list] = Field(default=None, sa_column=Column(JSON))
     options: Optional[dict] = Field(default=None, sa_column=Column(JSON))
+    direction: Optional[str] = None
+    is_internal: Optional[bool] = Field(default=None, sa_column=Column(Boolean, nullable=True))
+    call_status: Optional[str] = None
+    only_recorded: Optional[bool] = Field(default=None, sa_column=Column(Boolean, nullable=True))
     notifications: bool = Field(default=False, sa_column=Column(Boolean, default=False))
 
 

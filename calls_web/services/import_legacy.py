@@ -49,7 +49,7 @@ JSON_COLUMNS = {
         "out_external_allowed_directions",
         "out_internal_allowed_directions",
     },
-    "searches": {"employees", "numbers", "scenarios", "operations", "options"},
+    "searches": {"employees", "departments", "numbers", "scenarios", "operations", "options"},
     "dashboard_panels": {"options", "filter"},
     "calls": {"group_ids", "employee_ids", "tags"},
 }

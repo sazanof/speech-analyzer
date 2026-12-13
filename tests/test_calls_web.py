@@ -16,8 +16,13 @@ os.environ["CALLS_LOCAL_ADMIN_PASSWORD"] = "admin"
 os.environ["CALLS_NOVOFON_ALLOWED_IPS"] = "testclient"
 os.environ["CALLS_ENABLE_SCHEDULER"] = "false"
 
+from datetime import datetime  # noqa: E402
+
+from sqlmodel import Session  # noqa: E402
+
 from calls_web.database import engine  # noqa: E402
 from calls_web.main import app  # noqa: E402
+from calls_web.models import Call, Employee, VirtualNumber  # noqa: E402
 
 
 class CallsWebTestCase(unittest.TestCase):
@@ -40,6 +45,7 @@ class CallsWebTestCase(unittest.TestCase):
         self.assertEqual(response.status_code, 200)
 
     def test_health_and_auth(self):
+        self.client.get("/auth/logout")
         self.assertEqual(self.client.get("/health").status_code, 200)
         self.assertEqual(self.client.get("/admin/dashboards").status_code, 401)
         self.login()
@@ -113,6 +119,52 @@ class CallsWebTestCase(unittest.TestCase):
         response = self.client.get("/admin/workers")
         self.assertEqual(response.status_code, 200)
         self.assertIsInstance(response.json(), list)
+
+    def test_employee_only_search_model(self):
+        self.login()
+        employee_id = int(uuid.uuid4().int % 1_000_000)
+        with Session(engine) as session:
+            employee = Employee(employee_id=employee_id, full_name="Test Employee", transcribe=True)
+            session.add(employee)
+            session.commit()
+            session.refresh(employee)
+            number = VirtualNumber(virtual_number_id=employee_id, number=f"7495{employee_id}")
+            session.add(number)
+            session.commit()
+            session.refresh(number)
+            session.add(
+                Call(
+                    call_session_id=employee_id,
+                    direction="out",
+                    employee_id=employee.id,
+                    is_internal=False,
+                    contact_phone_number="+79990000000",
+                    start_time=datetime.now(),
+                    virtual_phone_number_id=number.id,
+                )
+            )
+            session.commit()
+            employee_db_id = employee.id
+
+        search = self.client.post(
+            "/admin/search",
+            json={
+                "name": "employee only",
+                "employees": [employee_db_id],
+                "numbers": [],
+                "scenarios": [],
+                "operations": [],
+                "direction": "out",
+                "is_internal": False,
+            },
+        )
+        self.assertEqual(search.status_code, 200)
+        calls = self.client.post(
+            "/admin/calls",
+            json={"active_search_id": search.json()["id"], "range": [None, None], "page": 1, "limit": 25},
+        )
+        self.assertEqual(calls.status_code, 200)
+        self.assertEqual(calls.json()["total"], 1)
 
     def test_search_and_calls_api(self):
         self.login()

@@ -1,7 +1,7 @@
 from datetime import datetime, time
 from typing import Any, Optional
 
-from sqlalchemy import and_, or_
+from sqlalchemy import or_
 from sqlmodel import Session, select
 
 from calls_web.models import (
@@ -144,22 +144,57 @@ def get_search(session: Session, user: User, search_id: Any) -> Search:
 def _build_query(session: Session, search: Search, payload: dict):
     conditions = [Call.related_call_id.is_(None)]
 
-    direction = payload.get("direction")
+    # Every scope is optional: a search can contain only employees, only a
+    # number, only a department, or any combination of them.
+    direction = payload.get("direction") or search.direction
     if direction:
         conditions.append(Call.direction == direction)
 
-    status = payload.get("status")
+    status = payload.get("status") or search.call_status
     if status:
         conditions.append(Call.call_status == status)
+
+    is_internal = payload.get("is_internal", search.is_internal)
+    if is_internal is not None:
+        conditions.append(Call.is_internal.is_(bool(is_internal)))
 
     contacts = payload.get("contacts") or []
     if contacts:
         conditions.append(Call.contact_phone_number.in_(contacts))
 
-    employee_ids = payload.get("employees_ids") or []
+    employee_ids = payload.get("employees_ids") or search.employees or []
     employee_ids = [int(item) for item in employee_ids if str(item).isdigit()]
     if employee_ids:
         conditions.append(Call.employee_id.in_(employee_ids))
+
+    departments = [item for item in (search.departments or []) if item]
+    if departments:
+        department_employee_ids = select(Employee.id).where(
+            Employee.user_id.in_(
+                select(User.id).where(User.department.in_(departments))
+            )
+        )
+        conditions.append(Call.employee_id.in_(department_employee_ids))
+
+    numbers = [int(item) for item in (search.numbers or [])]
+    if numbers:
+        conditions.append(Call.virtual_phone_number_id.in_(numbers))
+
+    scenarios = [int(item) for item in (search.scenarios or [])]
+    if scenarios:
+        conditions.append(Call.scenario_id.in_(scenarios))
+
+    operation_ids = payload.get("operation") or []
+    mapped_operation_ids: list[int] = []
+    if operation_ids:
+        selected_operations = session.exec(
+            select(ScenarioOperation).where(ScenarioOperation.id.in_([int(x) for x in operation_ids]))
+        ).all()
+        mapped_operation_ids = [item.operation_id for item in selected_operations]
+    if not mapped_operation_ids:
+        mapped_operation_ids = [int(item) for item in (search.operations or [])]
+    if mapped_operation_ids:
+        conditions.append(Call.last_scenario_operation_id.in_(mapped_operation_ids))
 
     reasons = payload.get("reason") or []
     if reasons:
@@ -170,7 +205,7 @@ def _build_query(session: Session, search: Search, payload: dict):
         conditions.append(Call.comment.like(f"%{comment}%"))
 
     record = payload.get("record")
-    if record == 1:
+    if record == 1 or (search.only_recorded and record != 0):
         conditions.append(Call.call_record_file.is_not(None))
     elif record == 0:
         conditions.append(Call.call_record_file.is_(None))
@@ -191,42 +226,6 @@ def _build_query(session: Session, search: Search, payload: dict):
         if min_minutes == 0:
             duration_filter = or_(duration_filter, Call.total_time_duration.is_(None))
         conditions.append(duration_filter)
-
-    operation_ids = payload.get("operation") or []
-    mapped_operation_ids: list[int] = []
-    if operation_ids:
-        selected_operations = session.exec(
-            select(ScenarioOperation).where(ScenarioOperation.id.in_([int(x) for x in operation_ids]))
-        ).all()
-        mapped_operation_ids = [item.operation_id for item in selected_operations]
-        if mapped_operation_ids:
-            conditions.append(Call.last_scenario_operation_id.in_(mapped_operation_ids))
-
-    numbers = [int(item) for item in (search.numbers or [])]
-    scenarios = [int(item) for item in (search.scenarios or [])]
-    search_operations = [int(item) for item in (search.operations or [])]
-
-    inbound = and_(
-        Call.direction == "in",
-        Call.virtual_phone_number_id.in_(numbers),
-        Call.scenario_id.in_(scenarios),
-    )
-    inbound_operations = mapped_operation_ids or search_operations
-    if inbound_operations:
-        inbound = and_(inbound, Call.last_scenario_operation_id.in_(inbound_operations))
-
-    outbound = and_(Call.direction == "out", Call.virtual_phone_number_id.in_(numbers))
-    if employee_ids:
-        outbound = and_(outbound, Call.employee_id.in_(employee_ids))
-    if mapped_operation_ids:
-        outbound = and_(outbound, Call.last_scenario_operation_id.in_(mapped_operation_ids))
-
-    if direction == "in":
-        conditions.append(inbound)
-    elif direction == "out":
-        conditions.append(outbound)
-    else:
-        conditions.append(or_(inbound, outbound))
 
     return select(Call).where(*conditions).order_by(Call.start_time.desc())
 
