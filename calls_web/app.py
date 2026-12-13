@@ -8,7 +8,7 @@ from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from starlette.middleware.sessions import SessionMiddleware
 
-from calls_web.api import auth, calls, dashboards, directory, searches, speech, webhooks
+from calls_web.api import auth, calls, dashboards, directory, internal, scheduler, searches, speech, webhooks
 from calls_web.settings import settings
 
 logger = logging.getLogger(__name__)
@@ -60,6 +60,8 @@ def install(app: FastAPI) -> FastAPI:
     app.include_router(dashboards.router)
     app.include_router(directory.router)
     app.include_router(speech.router)
+    app.include_router(scheduler.router)
+    app.include_router(internal.router)
 
     @app.exception_handler(HTTPException)
     async def http_exception_handler(_request: Request, exc: HTTPException):

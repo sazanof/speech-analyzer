@@ -10,6 +10,8 @@ os.environ["CALLS_DATABASE_URL"] = f"sqlite:///{DB_PATH.as_posix()}"
 os.environ["CALLS_AUTH_MODE"] = "local"
 os.environ["CALLS_LOCAL_ADMIN_USER"] = "admin"
 os.environ["CALLS_LOCAL_ADMIN_PASSWORD"] = "admin"
+os.environ["CALLS_NOVOFON_ALLOWED_IPS"] = "testclient"
+os.environ["CALLS_ENABLE_SCHEDULER"] = "false"
 
 from calls_web.database import engine  # noqa: E402
 from calls_web.main import app  # noqa: E402
@@ -54,6 +56,46 @@ class CallsWebTestCase(unittest.TestCase):
         self.assertEqual(first.status_code, 200)
         self.assertEqual(second.status_code, 200)
         self.assertTrue(second.json().get("duplicate"))
+
+    def test_scheduler_jobs_and_cron_validation(self):
+        self.login()
+        jobs = self.client.get("/admin/scheduler/jobs")
+        self.assertEqual(jobs.status_code, 200)
+        self.assertGreaterEqual(len(jobs.json()), 7)
+        key = "novofon.sync"
+
+        invalid = self.client.put(f"/admin/scheduler/jobs/{key}", json={"cron": "not-a-cron"})
+        self.assertEqual(invalid.status_code, 422)
+
+        valid = self.client.put(
+            f"/admin/scheduler/jobs/{key}",
+            json={"cron": "0 */6 * * *", "timezone": "Europe/Moscow"},
+        )
+        self.assertEqual(valid.status_code, 200)
+        self.assertEqual(valid.json()["cron"], "0 */6 * * *")
+
+        paused = self.client.post(f"/admin/scheduler/jobs/{key}/pause")
+        self.assertEqual(paused.status_code, 200)
+        self.assertFalse(paused.json()["enabled"])
+
+        resumed = self.client.post(f"/admin/scheduler/jobs/{key}/resume")
+        self.assertEqual(resumed.status_code, 200)
+        self.assertTrue(resumed.json()["enabled"])
+
+    def test_manual_job_run_and_history(self):
+        self.login()
+        key = "calls.unique_lost"
+        started = self.client.post(f"/admin/scheduler/jobs/{key}/run")
+        self.assertEqual(started.status_code, 200)
+        self.assertTrue(started.json()["success"])
+
+        import time
+
+        time.sleep(0.5)
+        runs = self.client.get(f"/admin/scheduler/jobs/{key}/runs")
+        self.assertEqual(runs.status_code, 200)
+        self.assertTrue(runs.json())
+        self.assertEqual(runs.json()[0]["trigger"], "manual")
 
     def test_search_and_calls_api(self):
         self.login()

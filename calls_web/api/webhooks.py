@@ -21,6 +21,8 @@ def _is_allowed(ip: str) -> bool:
     allowed = [item.strip() for item in settings.NOVOFON_ALLOWED_IPS.split(",") if item.strip()]
     if not allowed:
         return True
+    if ip in allowed:
+        return True
     try:
         address = ipaddress.ip_address(ip)
     except ValueError:

@@ -27,6 +27,9 @@ export default {
         isModerator() {
             return this.user?.is_moderator
         },
+        isAdmin() {
+            return this.user?.is_admin
+        },
         fullName() {
             return `${this.user.firstname} ${this.user.lastname}`
         }
@@ -93,6 +96,13 @@ export default {
                     prepend-icon="mdi-dialpad" />
             </template>
             <template #append>
+                <VListItem
+                    v-if="isAdmin"
+                    :to="{name:'scheduler'}"
+                    class="py-4"
+                    variant="text"
+                    rounded
+                    prepend-icon="mdi-calendar-clock" />
                 <VListItem
                     :to="{name:'dictionaries'}"
                     class="py-4"

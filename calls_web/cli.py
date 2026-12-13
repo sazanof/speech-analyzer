@@ -11,7 +11,14 @@ from calls_web.services.novofon_api import sync_all
 from calls_web.services.reports import send_operator_workload, send_search_reports
 from calls_web.services.speech import sync_call_speech_data
 from calls_web.services.unique_lost import check_unique_lost
-from calls_web.scheduler import run_scheduler
+from calls_web.scheduler import (
+    list_jobs,
+    pause_job,
+    resume_job,
+    run_job,
+    run_scheduler,
+    update_job,
+)
 
 logging.basicConfig(level=logging.INFO)
 
@@ -87,6 +94,41 @@ def operator_workload():
 @app.command("scheduler")
 def scheduler():
     run_scheduler()
+
+
+@app.command("scheduler-jobs")
+def scheduler_jobs():
+    for job in list_jobs():
+        typer.echo(
+            f"{job['key']}: enabled={job['enabled']} running={job['running']} "
+            f"cron={job['cron']} next={job['next_run_at']}"
+        )
+
+
+@app.command("scheduler-run")
+def scheduler_run(key: str):
+    run_id = run_job(key)
+    if run_id is None:
+        raise typer.Exit(code=1)
+    typer.echo(f"run_id={run_id}")
+
+
+@app.command("scheduler-pause")
+def scheduler_pause(key: str):
+    pause_job(key)
+    typer.echo("paused")
+
+
+@app.command("scheduler-resume")
+def scheduler_resume(key: str):
+    resume_job(key)
+    typer.echo("resumed")
+
+
+@app.command("scheduler-set")
+def scheduler_set(key: str, cron: str, timezone: str = "Europe/Moscow"):
+    update_job(key, cron=cron, timezone=timezone)
+    typer.echo("updated")
 
 
 @app.command("sync-bitrix-users")

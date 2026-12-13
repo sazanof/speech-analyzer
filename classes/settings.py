@@ -39,6 +39,11 @@ class Settings(BaseSettings):
     DOWNLOAD_CONNECT_TIMEOUT: int = 10
     DOWNLOAD_READ_TIMEOUT: int = 60
 
+    # Обратный callback в calls_web после завершения анализа
+    CALLS_WEB_URL: str = "http://127.0.0.1:8000"
+    CALLS_WEB_TOKEN: str = ""
+    CALLS_WEB_TIMEOUT: int = 10
+
     # Преобразуем строки в списки IP/сетей
     @property
     def allowed_networks(self) -> List:

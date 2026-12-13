@@ -59,8 +59,10 @@ FastAPI + SQLModel + PostgreSQL сервис: принимает URL стере�
 - Настройки: env с префиксом `CALLS_` (`CALLS_DATABASE_URL`, `CALLS_AUTH_MODE=local|ldap`, `CALLS_SESSION_SECRET`, `CALLS_SPEECH_ANALYZER_URL`, `CALLS_NOVOFON_*`, `CALLS_B24_*`, `CALLS_SMTP_*`).
 - Аутентификация: `local` для разработки, `ldap` для production; сессия — HttpOnly cookie.
 - Webhooks: `/novofon/webhook/{incoming,outgoing,start,end,finish,lost,record}`; идемпотентность по `webhook_events(call_session_id,event_type)`.
+- Поток распознавания: webhook `record` ставит запись в speech-analyzer; после анализа `TaskProcessor` вызывает `POST /internal/speech/recording-ready`, и calls-web обновляет `calls.conversation`/`tags`. Часовой `speech.sync_tags` — только выключенный fallback.
+- Планировщик: APScheduler + `scheduled_jobs`/`job_runs`; админ-страница `/settings/scheduler` (Vue) и API `/admin/scheduler/*`; pause/resume, run now, cron, история. Включается `CALLS_ENABLE_SCHEDULER=true`; таблицы — `alembic -c calls_alembic.ini upgrade head`.
 - Команды: `python -m calls_web.cli --help`; основные: `import-legacy`, `sync-virtual-numbers`, `check-unique-lost`, `sync-speech-tags`, `notify-searches`, `operator-workload`, `sync-bitrix-users`, `scheduler`.
-- `calls_web` может использовать отдельную БД (SQLite `calls.db` по умолчанию) или ту же PostgreSQL, что speech-analyzer (`CALLS_DATABASE_URL`). Alembic version table отдельная: `calls_alembic_version`. `CALLS_AUTO_CREATE_TABLES=true` только для dev, дальше `alembic -c calls_alembic.ini upgrade head`.
+- `calls_web` по умолчанию использует ту же PostgreSQL, что speech-analyzer (`DB_*`); `CALLS_DATABASE_URL` задаёт отдельную БД. Alembic version table отдельная: `calls_alembic_version`. `CALLS_AUTO_CREATE_TABLES=true` только для dev, дальше `alembic -c calls_alembic.ini upgrade head`.
 - Тесты: `.venv\Scripts\python.exe -m unittest discover -s tests -v`.
 
 ## Данные

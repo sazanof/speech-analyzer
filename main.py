@@ -14,7 +14,7 @@ from routes.tags import tags
 
 from calls_web.app import install as install_calls_web
 from calls_web.database import create_db_and_tables as create_calls_tables
-from calls_web.scheduler import start_scheduler_thread
+from calls_web.scheduler import shutdown_scheduler, start_scheduler_thread
 from calls_web.settings import settings as calls_settings
 from classes.settings import settings
 from threads.analyze_text_thread import TaskProcessor
@@ -41,6 +41,7 @@ async def lifespan(app: FastAPI):
 
     yield
     # Останавливаем потоки при завершении
+    shutdown_scheduler()
     recognize_thread.stop()
     analyze_text_processor.shutdown()
     # Clean up the ML entities and release the resources

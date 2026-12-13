@@ -5,6 +5,7 @@ import ChartPage from '../../components/router/ChartPage.vue'
 import DashboardPage from '../../components/router/DashboardPage.vue'
 import DictionariesPage from '../../components/router/DictionariesPage.vue'
 import VirtualNumbersPage from '../../components/router/VirtualNumbersPage.vue'
+import SchedulerPage from '../../components/router/SchedulerPage.vue'
 
 
 const routes = [
@@ -36,6 +37,11 @@ const routes = [
         path: '/dictionaries',
         component: DictionariesPage,
         name: 'dictionaries'
+    },
+    {
+        path: '/settings/scheduler',
+        component: SchedulerPage,
+        name: 'scheduler'
     }
 
 ]

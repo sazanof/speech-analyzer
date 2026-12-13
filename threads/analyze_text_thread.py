@@ -1,14 +1,15 @@
 # services/task_processor.py
-import json
 from threading import Thread, Lock
 from queue import Queue
 from typing import Optional, List
 from datetime import datetime
 
+import httpx
 from sqlalchemy import delete
 from sqlmodel import select, col
 
 from classes.logger import Logger
+from classes.settings import settings
 from database.database import write_session
 from entities.conversation_entity import ConversationEntity
 from models.recognizer_models import Utterance
@@ -121,6 +122,8 @@ class TaskProcessor:
                 session.add(recording)
                 session.commit()
 
+                self._notify_calls_web(recording_id)
+
             except Exception as e:
                 Logger.err(f"Error processing recording {recording_id}: {e}")
                 # В случае ошибки помечаем запись как FAILED
@@ -129,6 +132,21 @@ class TaskProcessor:
                     recording.analysis_end = datetime.now()
                     session.add(recording)
                     session.commit()
+
+    @staticmethod
+    def _notify_calls_web(recording_id: int) -> None:
+        """Tell calls-web that conversation/tags are ready (no polling needed)."""
+        if not settings.CALLS_WEB_URL:
+            return
+        url = f"{settings.CALLS_WEB_URL.rstrip('/')}/internal/speech/recording-ready"
+        headers = {}
+        if settings.CALLS_WEB_TOKEN:
+            headers["X-Internal-Token"] = settings.CALLS_WEB_TOKEN
+        try:
+            with httpx.Client(timeout=settings.CALLS_WEB_TIMEOUT) as client:
+                client.post(url, json={"recording_id": recording_id}, headers=headers)
+        except Exception as exc:
+            Logger.warn(f"Cannot notify calls-web about recording {recording_id}: {exc}")
 
     def add_task(self, recording_id: int):
         self.task_queue.put(recording_id)

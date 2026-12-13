@@ -5,7 +5,7 @@ from fastapi import FastAPI
 
 from calls_web.app import install
 from calls_web.database import create_db_and_tables
-from calls_web.scheduler import start_scheduler_thread
+from calls_web.scheduler import shutdown_scheduler, start_scheduler_thread
 from calls_web.settings import settings
 
 logging.basicConfig(level=logging.INFO)
@@ -18,6 +18,7 @@ async def lifespan(_app: FastAPI):
     if settings.ENABLE_SCHEDULER:
         start_scheduler_thread()
     yield
+    shutdown_scheduler()
 
 
 def create_app() -> FastAPI:

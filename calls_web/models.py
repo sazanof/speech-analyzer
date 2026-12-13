@@ -223,6 +223,35 @@ class AppSetting(SQLModel, table=True):
     updated_at: datetime = Field(default_factory=utcnow, sa_column=Column(DateTime, nullable=False))
 
 
+class ScheduledJob(TimestampMixin, table=True):
+    __tablename__ = "scheduled_jobs"
+
+    id: Optional[int] = Field(default=None, primary_key=True)
+    key: str = Field(index=True, unique=True)
+    title: str
+    description: Optional[str] = None
+    cron: str
+    timezone: str = "Europe/Moscow"
+    enabled: bool = Field(default=True, sa_column=Column(Boolean, default=True))
+    timeout_seconds: int = 3600
+    allow_manual_run: bool = Field(default=True, sa_column=Column(Boolean, default=True))
+
+
+class JobRun(SQLModel, table=True):
+    __tablename__ = "job_runs"
+
+    id: Optional[int] = Field(default=None, primary_key=True)
+    job_key: str = Field(index=True)
+    trigger: str = "schedule"  # schedule | manual | startup
+    status: str = Field(default="running", index=True)  # running | success | failed | interrupted
+    started_at: datetime = Field(default_factory=utcnow, index=True)
+    finished_at: Optional[datetime] = None
+    duration_ms: Optional[int] = None
+    output: Optional[str] = Field(default=None, sa_column=Column(Text, nullable=True))
+    error: Optional[str] = Field(default=None, sa_column=Column(Text, nullable=True))
+    triggered_by_user_id: Optional[int] = None
+
+
 CALLS_TABLES = [
     User.__table__,
     Employee.__table__,
@@ -238,4 +267,6 @@ CALLS_TABLES = [
     Call.__table__,
     WebhookEvent.__table__,
     AppSetting.__table__,
+    ScheduledJob.__table__,
+    JobRun.__table__,
 ]

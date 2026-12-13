@@ -1,6 +1,11 @@
+import os
+
+from dotenv import dotenv_values
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 from classes.settings import settings as speech_settings
+
+_LEGACY_ENV = dotenv_values(".env")
 
 
 class CallsSettings(BaseSettings):
@@ -41,6 +46,7 @@ class CallsSettings(BaseSettings):
     SPEECH_ANALYZER_URL: str = "http://127.0.0.1:8000"
     SPEECH_TIMEOUT: int = 15
     SPEECH_MIN_DURATION: int = 15
+    INTERNAL_TOKEN: str = ""
 
     NOVOFON_API_URL: str = "https://dataapi-jsonrpc.novofon.ru/v2.0"
     NOVOFON_API_KEY: str = ""
@@ -65,6 +71,24 @@ class CallsSettings(BaseSettings):
     VITE_DEV_SERVER: str = ""
     VITE_HOT_FILE: str = ""
     VITE_ENTRY: str = "resources/js/app.js"
+
+    def model_post_init(self, __context) -> None:
+        """Accept legacy PHP-style env names during the migration."""
+        aliases = {
+            "NOVOFON_API_KEY": "NOVOFON_API_KEY",
+            "NOVOFON_API_APP_ID": "NOVOFON_API_APP_ID",
+            "NOVOFON_ALLOWED_IPS": "NOVOFON_API_ALLOWED_IPS",
+            "B24_WEBHOOK": "B24_WEBHOOK",
+            "SMTP_HOST": "MAIL_HOST",
+            "SMTP_USER": "MAIL_USERNAME",
+            "SMTP_PASSWORD": "MAIL_PASSWORD",
+        }
+        for field, legacy in aliases.items():
+            if getattr(self, field):
+                continue
+            value = os.getenv(legacy) or _LEGACY_ENV.get(legacy)
+            if value:
+                setattr(self, field, value)
 
 
 settings = CallsSettings()
