@@ -1,6 +1,6 @@
 {
   "index.html": {
-    "file": "assets/index-BOg9o4CK.js",
+    "file": "assets/index-CffumF5V.js",
     "name": "index",
     "src": "index.html",
     "isEntry": true,
@@ -34,7 +34,7 @@
     "src": "node_modules/@mdi/font/fonts/materialdesignicons-webfont.woff2"
   },
   "resources/lang/ru.json": {
-    "file": "assets/ru-D9dkMq7f.js",
+    "file": "assets/ru-CN4nK0vz.js",
     "name": "ru",
     "src": "resources/lang/ru.json",
     "isDynamicEntry": true
