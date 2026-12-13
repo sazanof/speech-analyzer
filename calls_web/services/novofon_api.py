@@ -80,6 +80,21 @@ def _pick(data: dict, *names, default=None):
     return default
 
 
+def _as_bool(value: Any) -> Optional[bool]:
+    if value is None:
+        return None
+    if isinstance(value, bool):
+        return value
+    if isinstance(value, (int, float)):
+        return bool(value)
+    text = str(value).strip().lower()
+    if text in ("1", "true", "yes", "on", "enabled"):
+        return True
+    if text in ("0", "false", "no", "off", "disabled", ""):
+        return False
+    return bool(value)
+
+
 def _dt(value: Any) -> Optional[datetime]:
     if not value:
         return None
@@ -165,7 +180,7 @@ def sync_all(session: Session) -> dict:
         status.color = _pick(item, "color", default=status.color)
         status.priority = _pick(item, "priority", default=status.priority)
         status.mnemonic = _pick(item, "mnemonic", default=status.mnemonic)
-        status.is_deleted = bool(_pick(item, "is_deleted", default=status.is_deleted))
+        status.is_deleted = bool(_as_bool(_pick(item, "is_deleted", default=status.is_deleted)))
         status.allowed_phone_protocols = _pick(item, "allowed_phone_protocols", default=status.allowed_phone_protocols)
         session.add(status)
         counters["statuses"] += 1
@@ -184,8 +199,12 @@ def sync_all(session: Session) -> dict:
         employee.full_name = full_name
         employee.status_id = _pick(item, "status_id", "statusId", default=employee.status_id)
         employee.status = _pick(item, "status", default=employee.status)
-        employee.calls_available = bool(_pick(item, "calls_available", "callsAvailable", default=employee.calls_available))
-        employee.calls_recording = _pick(item, "call_recording", "callRecording", default=employee.calls_recording)
+        employee.calls_available = bool(
+            _as_bool(_pick(item, "calls_available", "callsAvailable", default=employee.calls_available))
+        )
+        employee.calls_recording = _as_bool(
+            _pick(item, "call_recording", "callRecording", default=employee.calls_recording)
+        )
         extension = _pick(item, "extension", default={}) or {}
         employee.extension_number = _pick(
             extension, "extension_phone_number", "extensionPhoneNumber", default=employee.extension_number

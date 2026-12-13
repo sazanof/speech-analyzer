@@ -382,6 +382,8 @@ def scheduler_health() -> dict:
             .where(JobRun.job_key == "novofon.sync")
             .order_by(JobRun.started_at.desc())
         ).first()
+        last_sync_at = last_sync.started_at.isoformat() if last_sync and last_sync.started_at else None
+        last_sync_status = last_sync.status if last_sync else None
     return {
         "scheduler": {
             "running": bool(scheduler.running),
@@ -395,8 +397,8 @@ def scheduler_health() -> dict:
         "speech_analyzer": speech,
         "novofon": {
             "configured": bool(settings.NOVOFON_API_KEY),
-            "last_sync": last_sync.started_at.isoformat() if last_sync and last_sync.started_at else None,
-            "last_status": last_sync.status if last_sync else None,
+            "last_sync": last_sync_at,
+            "last_status": last_sync_status,
         },
     }
 
