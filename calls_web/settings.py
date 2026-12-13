@@ -60,5 +60,11 @@ class CallsSettings(BaseSettings):
 
     UI_DIR: str = "calls_web/static"
 
+    # Vite dev mode. When set (or when a Laravel public/hot file is found),
+    # the UI is loaded from the Vite dev server instead of the built manifest.
+    VITE_DEV_SERVER: str = ""
+    VITE_HOT_FILE: str = ""
+    VITE_ENTRY: str = "resources/js/app.js"
+
 
 settings = CallsSettings()

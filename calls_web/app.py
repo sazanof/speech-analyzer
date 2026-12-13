@@ -1,6 +1,7 @@
 import json
 import logging
 from pathlib import Path
+from urllib.parse import urlparse, urlunparse
 
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
@@ -11,6 +12,34 @@ from calls_web.api import auth, calls, dashboards, directory, searches, speech, 
 from calls_web.settings import settings
 
 logger = logging.getLogger(__name__)
+
+BASE_DIR = Path(__file__).resolve().parent.parent
+
+
+def _resolve_path(value: str) -> Path:
+    path = Path(value)
+    return path if path.is_absolute() else BASE_DIR / path
+
+
+def _normalize_dev_url(url: str) -> str:
+    parsed = urlparse(url.strip())
+    if parsed.hostname in ("0.0.0.0", "::", "[::]"):
+        host = "localhost"
+        netloc = f"{host}:{parsed.port}" if parsed.port else host
+        parsed = parsed._replace(netloc=netloc)
+    return urlunparse(parsed).rstrip("/")
+
+
+def _dev_server_url() -> str | None:
+    if settings.VITE_DEV_SERVER:
+        return _normalize_dev_url(settings.VITE_DEV_SERVER)
+
+    if settings.VITE_HOT_FILE:
+        hot_file = _resolve_path(settings.VITE_HOT_FILE)
+        if hot_file.exists():
+            url = hot_file.read_text(encoding="utf-8").strip()
+            return _normalize_dev_url(url) if url else None
+    return None
 
 
 def install(app: FastAPI) -> FastAPI:
@@ -39,13 +68,28 @@ def install(app: FastAPI) -> FastAPI:
             content={"message": exc.detail, "detail": exc.detail, "success": False},
         )
 
-    ui_dir = Path(settings.UI_DIR)
+    ui_dir = _resolve_path(settings.UI_DIR)
     build_dir = ui_dir / "build"
     if build_dir.exists():
         app.mount("/build", StaticFiles(directory=build_dir), name="build")
+    else:
+        logger.warning("Vue build directory not found: %s", build_dir)
 
     @app.get("/")
     def index():
+        dev_server = _dev_server_url()
+        if dev_server:
+            entry = settings.VITE_ENTRY.lstrip("/")
+            return HTMLResponse(
+                "<!doctype html><html lang=\"ru\"><head><meta charset=\"UTF-8\">"
+                "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">"
+                f"<title>{settings.APP_NAME}</title></head><body>"
+                "<div id=\"app\"></div>"
+                f"<script type=\"module\" src=\"{dev_server}/@vite/client\"></script>"
+                f"<script type=\"module\" src=\"{dev_server}/{entry}\"></script>"
+                "</body></html>"
+            )
+
         manifest_file = build_dir / "manifest.json"
         if manifest_file.exists():
             manifest = json.loads(manifest_file.read_text(encoding="utf-8"))
