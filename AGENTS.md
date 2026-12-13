@@ -53,8 +53,9 @@ FastAPI + SQLModel + PostgreSQL сервис: принимает URL стере�
 - Единое приложение: `main:app` (`main.py`) — speech-analyzer + `calls_web` routes, UI и фоновые потоки. Отдельный `calls_web.main:app` оставлен для изолированной разработки/тестов.
 - Запуск: `uvicorn main:app --host 0.0.0.0 --port 8000`. **Uvicorn workers = 1**: иначе каждый воркер запустит свои `RecognizeThread`, `TaskProcessor` и scheduler и задачи начнут дублироваться. Для масштабирования выносите фоновые задачи в отдельный процесс/контейнер.
 - ASR выполняется в потоках (`RecognizeThread`), CTranslate2 отпускает GIL, но 4 одновременных CPU-распознавания конкурируют за CPU. Если нужен настоящий параллелизм — `ProcessPoolExecutor` или отдельный worker-процесс, а не `--workers N`.
-- UI: собранный Vue лежит в `calls_web/static/build`; FastAPI отдаёт `/` и `/build/*`, манифест читается из `manifest.json`. Путь к UI считается от корня репозитория, а не от CWD.
-- Vite dev: запустить `npm run dev` в PHP-репозитории и задать `CALLS_VITE_DEV_SERVER=http://localhost:5173` или `CALLS_VITE_HOT_FILE=.../public/hot`. FastAPI подставит `/@vite/client` и `resources/js/app.js`; HMR работает напрямую с Vite. В `vite.config.js` должен быть `server.cors: true`.
+- UI-исходники теперь в `frontend/` (Vue, Vuex, Vuetify, ECharts, i18n). PHP-репозиторий для фронта больше не нужен.
+- Сборка: `cd frontend && npm ci && npm run build` → пишет в `calls_web/static/build`; FastAPI отдаёт `/` и `/build/*`, манифест читается из `manifest.json`. Путь к UI считается от корня репозитория, а не от CWD.
+- Vite dev: `cd frontend && npm run dev`, затем `CALLS_VITE_DEV_SERVER=http://localhost:5173`. FastAPI подставит `/@vite/client` и `resources/js/app.js`; HMR работает напрямую с Vite. `public/hot` больше не используется, но `CALLS_VITE_HOT_FILE` поддержан для совместимости.
 - Настройки: env с префиксом `CALLS_` (`CALLS_DATABASE_URL`, `CALLS_AUTH_MODE=local|ldap`, `CALLS_SESSION_SECRET`, `CALLS_SPEECH_ANALYZER_URL`, `CALLS_NOVOFON_*`, `CALLS_B24_*`, `CALLS_SMTP_*`).
 - Аутентификация: `local` для разработки, `ldap` для production; сессия — HttpOnly cookie.
 - Webhooks: `/novofon/webhook/{incoming,outgoing,start,end,finish,lost,record}`; идемпотентность по `webhook_events(call_session_id,event_type)`.

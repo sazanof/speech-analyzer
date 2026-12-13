@@ -93,7 +93,8 @@ def install(app: FastAPI) -> FastAPI:
         manifest_file = build_dir / "manifest.json"
         if manifest_file.exists():
             manifest = json.loads(manifest_file.read_text(encoding="utf-8"))
-            entry = manifest.get("resources/js/app.js", {})
+            # Vite 5+ with an index.html entry uses "index.html" as the manifest key.
+            entry = manifest.get("resources/js/app.js") or manifest.get("index.html") or {}
             js = f"/build/{entry['file']}" if entry.get("file") else None
             css = [f"/build/{item}" for item in entry.get("css", [])]
             if js:

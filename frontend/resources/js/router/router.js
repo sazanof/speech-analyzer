@@ -1,0 +1,48 @@
+import { createRouter, createWebHashHistory } from 'vue-router'
+import CallsPage from '../../components/router/CallsPage.vue'
+import SearchPage from '../../components/router/SearchPage.vue'
+import ChartPage from '../../components/router/ChartPage.vue'
+import DashboardPage from '../../components/router/DashboardPage.vue'
+import DictionariesPage from '../../components/router/DictionariesPage.vue'
+import VirtualNumbersPage from '../../components/router/VirtualNumbersPage.vue'
+
+
+const routes = [
+    {
+        path: '/',
+        component: DashboardPage,
+        name: 'dashboard'
+    }, {
+        path: '/calls',
+        component: CallsPage,
+        name: 'calls'
+    },
+    {
+        path: '/search',
+        component: SearchPage,
+        name: 'search'
+    },
+    {
+        path: '/charts',
+        component: ChartPage,
+        name: 'charts'
+    },
+    {
+        path: '/virtual-numbers',
+        component: VirtualNumbersPage,
+        name: 'numbers'
+    },
+    {
+        path: '/dictionaries',
+        component: DictionariesPage,
+        name: 'dictionaries'
+    }
+
+]
+
+const router = createRouter({
+    history: createWebHashHistory(),
+    routes // short for `routes: routes`
+})
+
+export default router

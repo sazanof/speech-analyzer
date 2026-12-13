@@ -28,3 +28,12 @@ calls-migrate:
 
 calls-cli:
 	docker compose exec web python -m calls_web.cli --help
+
+ui-install:
+	cd frontend && npm ci
+
+ui-dev:
+	cd frontend && npm run dev
+
+ui-build:
+	cd frontend && npm run build
