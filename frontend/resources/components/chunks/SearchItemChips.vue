@@ -13,6 +13,27 @@ export default {
 <template>
     <VSheet>
         <slot name="prepend" />
+        <VChip
+            v-if="item.direction"
+            class="mr-2 mb-2"
+            density="comfortable"
+            rounded="pill"
+            prepend-icon="mdi-phone"
+            :text="item.direction === 'in' ? $t('Incoming') : $t('Outgoing')" />
+        <VChip
+            v-if="item.is_internal === false"
+            class="mr-2 mb-2"
+            density="comfortable"
+            rounded="pill"
+            prepend-icon="mdi-domain"
+            :text="$t('External')" />
+        <VChip
+            v-if="item.departments && item.departments.length"
+            class="mr-2 mb-2"
+            density="comfortable"
+            rounded="pill"
+            prepend-icon="mdi-office-building"
+            :text="`${$t('Departments')}: ${item.departments.join(', ')}`" />
         <VMenu max-height="400">
             <template #activator="{props}">
                 <VChip

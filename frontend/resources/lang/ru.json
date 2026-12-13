@@ -219,5 +219,8 @@
     "Select worker": "Выберите воркер",
     "No log records": "Записей в логе нет",
     "Max workers": "Макс. воркеров",
-    "Worker status": "Состояние воркеров"
+    "Worker status": "Состояние воркеров",
+    "Departments": "Отделы",
+    "Only recorded": "Только с записью",
+    "All search filters are optional. Select employees, departments, numbers or a direction.": "Все фильтры поисковой модели необязательны. Укажите сотрудников, отделы, номера или направление."
 }

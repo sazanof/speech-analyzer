@@ -57,6 +57,7 @@ export default {
             interval: 60,
             direction: null,
             status: null,
+            is_internal: null,
             reason: [],
             operation: [],
             stacked: false,
@@ -129,6 +130,7 @@ export default {
                 interval: this.interval,
                 direction: this.direction,
                 status: this.status,
+                is_internal: this.is_internal,
                 employees_ids: this.employeesIds,
                 duration: this.duration,
                 type: this.type,
@@ -141,6 +143,7 @@ export default {
     watch: {
         activeSearch() {
             if (this.activeSearch !== null) {
+                this.applySearchDefaults()
                 this.$emit('update-filter', this.filter)
             }
         }
@@ -152,11 +155,25 @@ export default {
     },
     mounted() {
         if (this.activeSearch !== null) {
+            this.applySearchDefaults()
             this.$emit('update-filter', this.filter)
             this.$emit('on-apply-filter', this.filter)
         }
     },
     methods: {
+        applySearchDefaults() {
+            const search = this.activeSearch
+            if (!search) return
+            this.direction = search.direction ?? null
+            this.status = search.call_status ?? null
+            this.is_internal = search.is_internal ?? null
+            if (Array.isArray(search.employees) && search.employees.length) {
+                this.employeesIds = [ ...search.employees ]
+            }
+            if (search.only_recorded) {
+                this.record = 1
+            }
+        },
         async download() {
             await this.$store.dispatch('downloadStat', this.filter)
         },
@@ -337,6 +354,22 @@ export default {
                                     clearable
                                     :items="directions"
                                     :label="$t('Direction')"
+                                    @update:model-value="$emit('update-filter', filter)" />
+                            </VCol>
+                            <VCol
+                                cols="12"
+                                md="6">
+                                <VSelect
+                                    v-model="is_internal"
+                                    clearable
+                                    :items="[
+                                        { title: $t('All'), value: null },
+                                        { title: $t('External'), value: false },
+                                        { title: $t('Internal'), value: true }
+                                    ]"
+                                    item-title="title"
+                                    item-value="value"
+                                    :label="$t('Is internal')"
                                     @update:model-value="$emit('update-filter', filter)" />
                             </VCol>
                             <VCol
