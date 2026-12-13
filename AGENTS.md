@@ -11,7 +11,7 @@ FastAPI + SQLModel + PostgreSQL сервис: принимает URL стере�
 - Настройки — `classes/settings.py`, только `DB_*` (DSN собирается из них, `case_sensitive`). `DATABASE_URL` из compose игнорируется.
 - `requirements.txt` в **UTF-16 LE**; обычный edit-инструмент может отказаться его менять. Правьте через PowerShell/.NET с `[Text.Encoding]::Unicode`.
 - Тесты: `.venv\Scripts\python.exe -m unittest discover -s tests -v` (на Linux/macOS — `python -m unittest discover -s tests -v`).
-- `/docs` доступен только при `APP_MODE != production`; `API_ROOT=/api` — это `root_path` для прокси, роуты в корне (`/recordings`, `/conversations`).
+- `/docs` доступен только при `APP_MODE != production`; роуты в корне (`/recordings`, `/conversations`, `/build`, `/admin`). Не задавайте `root_path` на FastAPI-приложении: Starlette mount `/build` из-за него отдаёт 404. За прокси используйте `uvicorn --root-path /api`.
 
 ## Пайплайн
 

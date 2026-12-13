@@ -49,7 +49,8 @@ async def lifespan(app: FastAPI):
 
 app = FastAPI(
     lifespan=lifespan,
-    root_path=settings.API_ROOT,
+    # root_path must be supplied by the reverse proxy / uvicorn --root-path.
+    # Setting it on the app makes Starlette mounts (e.g. /build) return 404.
     docs_url="/docs" if settings.APP_MODE != "production" else None,
     redoc_url="/redoc" if settings.APP_MODE != "production" else None,
     openapi_url="/openapi.json" if settings.APP_MODE != "production" else None
