@@ -8,6 +8,7 @@ import VirtualNumbersPage from '../../components/router/VirtualNumbersPage.vue'
 import SettingsPage from '../../components/router/SettingsPage.vue'
 import SchedulerPage from '../../components/router/SchedulerPage.vue'
 import LogsPage from '../../components/router/LogsPage.vue'
+import WorkersPage from '../../components/router/WorkersPage.vue'
 
 
 const routes = [
@@ -55,6 +56,11 @@ const routes = [
                 path: 'logs',
                 component: LogsPage,
                 name: 'settings.logs'
+            },
+            {
+                path: 'workers',
+                component: WorkersPage,
+                name: 'settings.workers'
             }
         ]
     }

@@ -19,6 +19,9 @@ export default {
             <VTab
                 :to="{ name: 'settings.logs' }"
                 :text="$t('Webhook logs')" />
+            <VTab
+                :to="{ name: 'settings.workers' }"
+                :text="$t('Workers')" />
         </VTabs>
         <VDivider class="mb-4" />
         <RouterView />
