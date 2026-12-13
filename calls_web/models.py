@@ -1,0 +1,223 @@
+from datetime import datetime
+from typing import Optional
+
+from sqlalchemy import JSON, Boolean, Column, DateTime, Integer, Text, UniqueConstraint
+from sqlmodel import Field, SQLModel
+
+
+def utcnow() -> datetime:
+    # The legacy application stored naive local datetimes. Keep naive values for parity.
+    return datetime.now()
+
+
+class TimestampMixin(SQLModel):
+    # No explicit Column here: SQLModel reuses mixin Column objects between tables.
+    created_at: datetime = Field(default_factory=utcnow, nullable=False)
+    updated_at: datetime = Field(default_factory=utcnow, nullable=False)
+
+
+class User(TimestampMixin, table=True):
+    __tablename__ = "users"
+
+    id: Optional[int] = Field(default=None, primary_key=True)
+    email: Optional[str] = Field(default=None, index=True)
+    username: str = Field(index=True)
+    firstname: Optional[str] = None
+    lastname: Optional[str] = None
+    department: Optional[str] = None
+    position: Optional[str] = None
+    phone: Optional[str] = None
+    dn: Optional[str] = None
+    organization: Optional[str] = None
+    bitrix_id: Optional[int] = Field(default=None, index=True)
+    is_moderator: bool = Field(default=False, sa_column=Column(Boolean, nullable=False, default=False))
+    is_admin: bool = Field(default=False, sa_column=Column(Boolean, nullable=False, default=False))
+    deleted_at: Optional[datetime] = Field(default=None, sa_column=Column(DateTime, nullable=True))
+
+
+class Employee(TimestampMixin, table=True):
+    __tablename__ = "employees"
+
+    id: Optional[int] = Field(default=None, primary_key=True)
+    user_id: Optional[int] = Field(default=None, index=True)
+    employee_id: int = Field(index=True)
+    status_id: Optional[int] = None
+    extension_number: Optional[int] = Field(default=None, index=True)
+    login: Optional[str] = None
+    first_name: Optional[str] = None
+    last_name: Optional[str] = None
+    full_name: Optional[str] = Field(default=None, index=True)
+    status: Optional[str] = None
+    calls_available: bool = Field(default=False, sa_column=Column(Boolean, default=False))
+    calls_recording: Optional[bool] = Field(default=None, sa_column=Column(Boolean, nullable=True))
+    transcribe: bool = Field(default=False, sa_column=Column(Boolean, default=False))
+    allowed_call_types: Optional[list] = Field(default=None, sa_column=Column(JSON))
+    in_external_allowed_directions: Optional[list] = Field(default=None, sa_column=Column(JSON))
+    in_internal_allowed_directions: Optional[list] = Field(default=None, sa_column=Column(JSON))
+    allowed_out_call_types: Optional[list] = Field(default=None, sa_column=Column(JSON))
+    out_external_allowed_directions: Optional[list] = Field(default=None, sa_column=Column(JSON))
+    out_internal_allowed_directions: Optional[list] = Field(default=None, sa_column=Column(JSON))
+
+
+class VirtualNumber(TimestampMixin, table=True):
+    __tablename__ = "virtual_numbers"
+
+    id: Optional[int] = Field(default=None, primary_key=True)
+    virtual_number_id: int = Field(index=True)
+    number: str = Field(index=True)
+    type: Optional[str] = None
+    prefix: Optional[str] = None
+    status: Optional[str] = None
+    category: Optional[str] = None
+    activation_date: Optional[datetime] = None
+
+
+class Scenario(TimestampMixin, table=True):
+    __tablename__ = "scenarios"
+
+    id: Optional[int] = Field(default=None, primary_key=True)
+    scenario_id: int = Field(index=True)
+    name: Optional[str] = None
+    virtual_number_id: Optional[int] = Field(default=None, index=True)
+
+
+class ScenarioOperation(TimestampMixin, table=True):
+    __tablename__ = "scenario_operations"
+
+    id: Optional[int] = Field(default=None, primary_key=True)
+    scenario_id: Optional[int] = Field(default=None, index=True)
+    operation_id: int = Field(index=True)
+    name: Optional[str] = None
+    b24_created_by: Optional[int] = None
+    b24_responsible_id: Optional[int] = None
+
+
+class Status(TimestampMixin, table=True):
+    __tablename__ = "statuses"
+
+    id: Optional[int] = Field(default=None, primary_key=True)
+    status_id: int = Field(index=True)
+    name: Optional[str] = None
+    description: Optional[str] = None
+    color: Optional[str] = None
+    priority: Optional[int] = None
+    mnemonic: Optional[str] = None
+    is_deleted: bool = Field(default=False, sa_column=Column(Boolean, default=False))
+    allowed_phone_protocols: Optional[list] = Field(default=None, sa_column=Column(JSON))
+
+
+class Group(TimestampMixin, table=True):
+    __tablename__ = "groups"
+
+    id: Optional[int] = Field(default=None, primary_key=True)
+    group_id: int = Field(index=True)
+    name: Optional[str] = None
+
+
+class EmployeeGroup(TimestampMixin, table=True):
+    __tablename__ = "employee_groups"
+
+    id: Optional[int] = Field(default=None, primary_key=True)
+    employee_id: int = Field(index=True)
+    group_id: int = Field(index=True)
+
+
+class Search(TimestampMixin, table=True):
+    __tablename__ = "searches"
+
+    id: Optional[int] = Field(default=None, primary_key=True)
+    user_id: int = Field(index=True)
+    name: str
+    description: Optional[str] = None
+    employees: Optional[list] = Field(default=None, sa_column=Column(JSON))
+    numbers: Optional[list] = Field(default=None, sa_column=Column(JSON))
+    scenarios: Optional[list] = Field(default=None, sa_column=Column(JSON))
+    operations: Optional[list] = Field(default=None, sa_column=Column(JSON))
+    options: Optional[dict] = Field(default=None, sa_column=Column(JSON))
+    notifications: bool = Field(default=False, sa_column=Column(Boolean, default=False))
+
+
+class UserDashboard(TimestampMixin, table=True):
+    __tablename__ = "user_dashboards"
+
+    id: Optional[int] = Field(default=None, primary_key=True)
+    user_id: int = Field(index=True)
+    name: Optional[str] = None
+    default: bool = Field(default=False, sa_column=Column(Boolean, default=False))
+    order: int = Field(default=0)
+
+
+class DashboardPanel(TimestampMixin, table=True):
+    __tablename__ = "dashboard_panels"
+
+    id: Optional[int] = Field(default=None, primary_key=True)
+    user_id: int = Field(index=True)
+    dashboard_id: int = Field(index=True)
+    search_id: Optional[int] = Field(default=None, index=True)
+    name: Optional[str] = None
+    order: int = Field(default=0)
+    options: Optional[dict] = Field(default=None, sa_column=Column(JSON))
+    filter: Optional[dict] = Field(default=None, sa_column=Column(JSON))
+
+
+class Call(TimestampMixin, table=True):
+    __tablename__ = "calls"
+
+    id: Optional[int] = Field(default=None, primary_key=True)
+    call_session_id: int = Field(sa_column=Column(Integer, unique=True, index=True, nullable=False))
+    scenario_id: Optional[int] = Field(default=None, index=True)
+    virtual_phone_number_id: Optional[int] = Field(default=None, index=True)
+    direction: str = Field(index=True)
+    employee_id: Optional[int] = Field(default=None, index=True)
+    is_internal: bool = Field(default=False, sa_column=Column(Boolean, default=False))
+    call_source: Optional[str] = None
+    call_status: Optional[str] = Field(default=None, index=True)
+    extension_phone_number: Optional[str] = None
+    contact_phone_number: str = Field(index=True)
+    start_time: datetime = Field(sa_column=Column(DateTime, nullable=False, index=True))
+    answer_time: Optional[datetime] = None
+    finish_time: Optional[datetime] = None
+    finish_reason: Optional[str] = Field(default=None, index=True)
+    talk_time_duration: Optional[int] = None
+    total_time_duration: Optional[int] = None
+    wait_time_duration: Optional[int] = None
+    call_record_file: Optional[str] = Field(default=None, sa_column=Column(Text, nullable=True))
+    call_record_duration: Optional[int] = None
+    last_scenario_operation_id: Optional[int] = Field(default=None, index=True)
+    last_scenario_operation_name: Optional[str] = None
+    is_unique: bool = Field(default=False, sa_column=Column("unique", Boolean, default=False))
+    related_call_id: Optional[int] = Field(default=None, index=True)
+    group_ids: Optional[list] = Field(default=None, sa_column=Column(JSON))
+    employee_ids: Optional[list] = Field(default=None, sa_column=Column(JSON))
+    checked: bool = Field(default=False, sa_column=Column(Boolean, default=False))
+    speech_id: Optional[int] = Field(default=None, index=True)
+    tags: Optional[list] = Field(default=None, sa_column=Column(JSON))
+    analyze_finished: bool = Field(default=False, sa_column=Column(Boolean, default=False))
+    operator_problem_score: Optional[int] = None
+    client_problem_score: Optional[int] = None
+    is_problem: bool = Field(default=False, sa_column=Column(Boolean, default=False))
+    conversation: Optional[str] = Field(default=None, sa_column=Column(Text, nullable=True))
+    comment: Optional[str] = Field(default=None, sa_column=Column(Text, nullable=True))
+
+
+class WebhookEvent(SQLModel, table=True):
+    __tablename__ = "webhook_events"
+    __table_args__ = (
+        UniqueConstraint("call_session_id", "event_type", name="uq_webhook_event"),
+    )
+
+    id: Optional[int] = Field(default=None, primary_key=True)
+    call_session_id: int = Field(index=True)
+    event_type: str = Field(index=True)
+    payload: dict = Field(sa_column=Column(JSON, nullable=False))
+    received_at: datetime = Field(default_factory=utcnow, sa_column=Column(DateTime, nullable=False))
+    processed_at: Optional[datetime] = None
+    error: Optional[str] = Field(default=None, sa_column=Column(Text, nullable=True))
+
+
+class AppSetting(SQLModel, table=True):
+    __tablename__ = "app_settings"
+
+    key: str = Field(primary_key=True)
+    value: Optional[str] = Field(default=None, sa_column=Column(Text, nullable=True))
+    updated_at: datetime = Field(default_factory=utcnow, sa_column=Column(DateTime, nullable=False))

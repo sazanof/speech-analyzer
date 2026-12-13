@@ -48,6 +48,17 @@ FastAPI + SQLModel + PostgreSQL сервис: принимает URL стере�
 - Тестов, CI, линтеров нет. Комментарии, логи и сообщения — на русском.
 - Целевая миграция PHP-приложения `calls.it.mosgortur.loc`: Vue SPA остаётся как есть и отдаётся Python-сервисом статикой; backend переносится поэтапно. План: `C:\Users\Sazanof\.opencode\plan\php-to-python-migration.md`.
 
+## calls-web (перенос Laravel-приложения)
+
+- Приложение: `calls_web.main:app`; запуск `uvicorn calls_web.main:app --port 8001`.
+- UI: собранный Vue лежит в `calls_web/static/build`; FastAPI отдаёт `/` и `/build/*`, манифест читается из `manifest.json`.
+- Настройки: env с префиксом `CALLS_` (`CALLS_DATABASE_URL`, `CALLS_AUTH_MODE=local|ldap`, `CALLS_SESSION_SECRET`, `CALLS_SPEECH_ANALYZER_URL`, `CALLS_NOVOFON_*`, `CALLS_B24_*`, `CALLS_SMTP_*`).
+- Аутентификация: `local` для разработки, `ldap` для production; сессия — HttpOnly cookie.
+- Webhooks: `/novofon/webhook/{incoming,outgoing,start,end,finish,lost,record}`; идемпотентность по `webhook_events(call_session_id,event_type)`.
+- Команды: `python -m calls_web.cli --help`; основные: `import-legacy`, `sync-virtual-numbers`, `check-unique-lost`, `sync-speech-tags`, `notify-searches`, `operator-workload`, `sync-bitrix-users`, `scheduler`.
+- `calls_web` использует отдельную БД (по умолчанию SQLite `calls.db`); production — PostgreSQL. `CALLS_AUTO_CREATE_TABLES=true` только для dev, дальше нужен Alembic.
+- Тесты: `.venv\Scripts\python.exe -m unittest discover -s tests -v`.
+
 ## Данные
 
 - `recordings.conversation` — JSON `[{speaker,text,start_time,end_time}]`.

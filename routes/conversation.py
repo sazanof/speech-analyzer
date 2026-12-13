@@ -29,6 +29,7 @@ def analyze_conversation_force(
         success=False,
     )
 
+
 @conversations.get('/{record_id}', response_model=SuccessResponse)
 def get_recording(
         record_id: int
@@ -51,7 +52,7 @@ def get_recording(
 
 
 @conversations.get('/{record_id}/dictionaries', response_model=SuccessResponse)
-def get_recording(
+def get_conversation_dictionaries(
         record_id: int
 ):
     with write_session() as sess:

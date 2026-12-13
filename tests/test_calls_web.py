@@ -1,0 +1,77 @@
+import os
+import unittest
+import uuid
+from pathlib import Path
+
+from fastapi.testclient import TestClient
+
+DB_PATH = Path(f".tmp-calls-web-{uuid.uuid4().hex}.db")
+os.environ["CALLS_DATABASE_URL"] = f"sqlite:///{DB_PATH.as_posix()}"
+os.environ["CALLS_AUTH_MODE"] = "local"
+os.environ["CALLS_LOCAL_ADMIN_USER"] = "admin"
+os.environ["CALLS_LOCAL_ADMIN_PASSWORD"] = "admin"
+
+from calls_web.database import engine  # noqa: E402
+from calls_web.main import app  # noqa: E402
+
+
+class CallsWebTestCase(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.client = TestClient(app)
+        cls.client.__enter__()
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.client.__exit__(None, None, None)
+        engine.dispose()
+        DB_PATH.unlink(missing_ok=True)
+
+    def login(self):
+        response = self.client.post(
+            "/auth/login", json={"username": "admin", "password": "admin"}
+        )
+        self.assertEqual(response.status_code, 200)
+
+    def test_health_and_auth(self):
+        self.assertEqual(self.client.get("/health").status_code, 200)
+        self.assertEqual(self.client.get("/admin/dashboards").status_code, 401)
+        self.login()
+        self.assertTrue(self.client.get("/auth/check").json()["authenticated"])
+
+    def test_webhook_is_idempotent_and_creates_call(self):
+        call_session_id = int(uuid.uuid4().int % 1_000_000_000)
+        payload = {
+            "call_session_id": call_session_id,
+            "direction": "in",
+            "virtual_phone_number": "88000000000",
+            "scenario_id": 42,
+            "start_time": "2026-12-13 10:00:00",
+            "contact_info": {"contact_phone_number": "+79990000000"},
+        }
+        first = self.client.post("/novofon/webhook/incoming", json=payload)
+        second = self.client.post("/novofon/webhook/incoming", json=payload)
+        self.assertEqual(first.status_code, 200)
+        self.assertEqual(second.status_code, 200)
+        self.assertTrue(second.json().get("duplicate"))
+
+    def test_search_and_calls_api(self):
+        self.login()
+        search = self.client.post(
+            "/admin/search",
+            json={"name": "test", "numbers": [], "scenarios": [], "operations": []},
+        )
+        self.assertEqual(search.status_code, 200)
+        search_id = search.json()["id"]
+
+        calls = self.client.post(
+            "/admin/calls",
+            json={"active_search_id": search_id, "range": [None, None], "page": 1, "limit": 25},
+        )
+        self.assertEqual(calls.status_code, 200)
+        self.assertEqual(calls.json()["current_page"], 1)
+        self.assertIn("data", calls.json())
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -83,6 +83,8 @@ class Settings(BaseSettings):
         env_file = ".env"
         env_file_encoding = "utf-8"
         case_sensitive = True
+        # .env is shared with calls_web (CALLS_* keys); ignore unrelated variables.
+        extra = "ignore"
 
 
 # Создаем экземпляр настроек
