@@ -1,3 +1,5 @@
+from datetime import datetime
+
 from fastapi import APIRouter, Depends, HTTPException
 from sqlmodel import Session
 
@@ -70,7 +72,14 @@ def get_conversation(
 ):
     call = _call_or_404(session, call_id)
     try:
-        return SpeechAnalyzerClient().get_conversation(_speech_id(call))
+        speech = SpeechAnalyzerClient().get_conversation(_speech_id(call))
+        # Match Laravel's SuccessResponse wrapper: the Vue drawer expects
+        # response.data.data to be the list of utterances.
+        return {
+            "success": bool(speech.get("success", True)),
+            "data": speech,
+            "timestamp": datetime.now().isoformat(),
+        }
     except SpeechAnalyzerError as exc:
         raise HTTPException(status_code=502, detail=str(exc)) from exc
 
@@ -83,7 +92,12 @@ def get_conversation_dictionaries(
 ):
     call = _call_or_404(session, call_id)
     try:
-        return SpeechAnalyzerClient().get_conversation_dictionaries(_speech_id(call))
+        speech = SpeechAnalyzerClient().get_conversation_dictionaries(_speech_id(call))
+        return {
+            "success": bool(speech.get("success", True)),
+            "data": speech,
+            "timestamp": datetime.now().isoformat(),
+        }
     except SpeechAnalyzerError as exc:
         raise HTTPException(status_code=502, detail=str(exc)) from exc
 
