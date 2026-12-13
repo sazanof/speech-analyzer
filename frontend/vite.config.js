@@ -2,7 +2,11 @@ import { defineConfig } from 'vite'
 import vue from '@vitejs/plugin-vue'
 import { fileURLToPath, URL } from 'node:url'
 
-export default defineConfig({
+export default defineConfig(({ command }) => ({
+    // Built assets are served by FastAPI from /build. In dev the page is served
+    // by FastAPI on :8000 while Vite serves modules from :5173, so keep base '/'
+    // and make asset URLs absolute to the Vite origin.
+    base: command === 'build' ? '/build/' : '/',
     plugins: [vue()],
     resolve: {
         alias: {
@@ -13,7 +17,7 @@ export default defineConfig({
         host: '0.0.0.0',
         port: 5173,
         strictPort: true,
-        // FastAPI serves the page on :8000 and loads modules from Vite :5173.
+        origin: 'http://localhost:5173',
         cors: true
     },
     build: {
@@ -21,4 +25,4 @@ export default defineConfig({
         emptyOutDir: true,
         manifest: 'manifest.json'
     }
-})
+}))
