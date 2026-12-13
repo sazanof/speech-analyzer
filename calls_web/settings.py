@@ -54,6 +54,13 @@ class CallsSettings(BaseSettings):
     NOVOFON_ALLOWED_IPS: str = ""
     TRUST_PROXY_HEADERS: bool = False
 
+    # Webhook access log (JSON lines, size rotation)
+    WEBHOOK_LOG_ENABLED: bool = True
+    WEBHOOK_LOG_FILE: str = "logs/webhooks.log"
+    WEBHOOK_LOG_MAX_BYTES: int = 10 * 1024 * 1024
+    WEBHOOK_LOG_BACKUPS: int = 10
+    WEBHOOK_LOG_LIMIT: int = 500
+
     B24_WEBHOOK: str = ""
     B24_VERIFY_SSL: bool = False
 

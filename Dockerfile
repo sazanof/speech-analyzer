@@ -21,7 +21,7 @@ RUN pip install --no-cache-dir -r requirements.txt
 
 COPY . .
 
-RUN mkdir -p /app/whisper-cache && \
+RUN mkdir -p /app/whisper-cache /app/logs && \
     useradd -m -u 1000 calls && \
     chown -R calls:calls /app
 USER calls

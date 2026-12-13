@@ -96,13 +96,31 @@ export default {
                     prepend-icon="mdi-dialpad" />
             </template>
             <template #append>
-                <VListItem
-                    v-if="isAdmin"
-                    :to="{name:'scheduler'}"
-                    class="py-4"
-                    variant="text"
-                    rounded
-                    prepend-icon="mdi-calendar-clock" />
+                <VListGroup v-if="isAdmin" value="settings">
+                    <template #activator="{ props }">
+                        <VListItem
+                            v-bind="props"
+                            class="py-4"
+                            variant="text"
+                            rounded
+                            prepend-icon="mdi-cog"
+                            title="Настройки" />
+                    </template>
+                    <VListItem
+                        :to="{name:'scheduler'}"
+                        class="py-2"
+                        variant="text"
+                        rounded
+                        prepend-icon="mdi-calendar-clock"
+                        title="Планировщик" />
+                    <VListItem
+                        :to="{name:'logs'}"
+                        class="py-2"
+                        variant="text"
+                        rounded
+                        prepend-icon="mdi-text-box-search"
+                        title="Логи вебхуков" />
+                </VListGroup>
                 <VListItem
                     :to="{name:'dictionaries'}"
                     class="py-4"

@@ -1,4 +1,5 @@
 import os
+import shutil
 import unittest
 import uuid
 from pathlib import Path
@@ -6,7 +7,9 @@ from pathlib import Path
 from fastapi.testclient import TestClient
 
 DB_PATH = Path(f".tmp-calls-web-{uuid.uuid4().hex}.db")
+LOG_DIR = Path(f".tmp-calls-web-logs-{uuid.uuid4().hex}")
 os.environ["CALLS_DATABASE_URL"] = f"sqlite:///{DB_PATH.as_posix()}"
+os.environ["CALLS_WEBHOOK_LOG_FILE"] = f"{LOG_DIR.as_posix()}/webhooks.log"
 os.environ["CALLS_AUTH_MODE"] = "local"
 os.environ["CALLS_LOCAL_ADMIN_USER"] = "admin"
 os.environ["CALLS_LOCAL_ADMIN_PASSWORD"] = "admin"
@@ -28,6 +31,7 @@ class CallsWebTestCase(unittest.TestCase):
         cls.client.__exit__(None, None, None)
         engine.dispose()
         DB_PATH.unlink(missing_ok=True)
+        shutil.rmtree(LOG_DIR, ignore_errors=True)
 
     def login(self):
         response = self.client.post(
@@ -96,6 +100,13 @@ class CallsWebTestCase(unittest.TestCase):
         self.assertEqual(runs.status_code, 200)
         self.assertTrue(runs.json())
         self.assertEqual(runs.json()[0]["trigger"], "manual")
+
+    def test_webhook_logs_api(self):
+        self.login()
+        response = self.client.get("/admin/logs/webhooks?limit=50")
+        self.assertEqual(response.status_code, 200)
+        self.assertIn("items", response.json())
+        self.assertIn("files", response.json())
 
     def test_search_and_calls_api(self):
         self.login()

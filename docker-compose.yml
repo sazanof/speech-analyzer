@@ -19,11 +19,13 @@ services:
       - CALLS_ENABLE_SCHEDULER=${CALLS_ENABLE_SCHEDULER:-true}
       - CALLS_AUTH_MODE=${CALLS_AUTH_MODE:-local}
       - CALLS_NOVOFON_ALLOWED_IPS=${CALLS_NOVOFON_ALLOWED_IPS:-}
+      - CALLS_WEBHOOK_LOG_FILE=/app/logs/webhooks.log
     depends_on:
       db:
         condition: service_healthy
     volumes:
       - whisper-cache:/app/whisper-cache
+      - webhook-logs:/app/logs
     restart: unless-stopped
     healthcheck:
       test: [ "CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')" ]
@@ -54,3 +56,4 @@ services:
 volumes:
   postgres_data:
   whisper-cache:
+  webhook-logs:

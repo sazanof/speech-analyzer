@@ -10,6 +10,7 @@ from sqlmodel import Session, select
 from calls_web.database import get_session
 from calls_web.models import WebhookEvent
 from calls_web.services.novofon import handle_event
+from calls_web.services.webhook_log import log_webhook
 from calls_web.settings import settings
 
 logger = logging.getLogger(__name__)
@@ -64,7 +65,16 @@ def _dispatch(event_type: str, request: Request, payload: dict, session: Session
     _check_ip(request)
     call_session_id = _event_key(payload)
     if call_session_id is None:
+        log_webhook(
+            event_type=event_type,
+            payload=payload,
+            request=request,
+            status="failed",
+            error="call_session_id is required",
+        )
         raise HTTPException(status_code=422, detail="call_session_id is required")
+
+    log_webhook(event_type=event_type, payload=payload, request=request, status="received")
 
     event = session.exec(
         select(WebhookEvent).where(
@@ -74,6 +84,13 @@ def _dispatch(event_type: str, request: Request, payload: dict, session: Session
     ).first()
 
     if event is not None and event.processed_at is not None:
+        log_webhook(
+            event_type=event_type,
+            payload=payload,
+            request=request,
+            status="duplicate",
+            duplicate=True,
+        )
         return {"success": True, "duplicate": True}
 
     if event is None:
@@ -101,6 +118,13 @@ def _dispatch(event_type: str, request: Request, payload: dict, session: Session
         event.error = None
         session.add(event)
         session.commit()
+        log_webhook(
+            event_type=event_type,
+            payload=payload,
+            request=request,
+            status="success",
+            call_id=call.id if call else None,
+        )
         return {"success": call.id if call else True}
     except Exception as exc:
         session.rollback()
@@ -109,6 +133,13 @@ def _dispatch(event_type: str, request: Request, payload: dict, session: Session
             event.error = str(exc)[:4000]
             session.add(event)
             session.commit()
+        log_webhook(
+            event_type=event_type,
+            payload=payload,
+            request=request,
+            status="failed",
+            error=str(exc),
+        )
         logger.exception("Novofon webhook %s failed", event_type)
         raise HTTPException(status_code=500, detail="Webhook processing failed") from exc
 
