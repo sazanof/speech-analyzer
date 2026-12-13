@@ -1,6 +1,6 @@
 {
   "index.html": {
-    "file": "assets/index-B5-PlXmF.js",
+    "file": "assets/index-BOg9o4CK.js",
     "name": "index",
     "src": "index.html",
     "isEntry": true,
@@ -8,7 +8,7 @@
       "resources/lang/ru.json"
     ],
     "css": [
-      "assets/index-KHO5OjqD.css"
+      "assets/index-B3nFCs5f.css"
     ],
     "assets": [
       "assets/materialdesignicons-webfont-CSr8KVlo.eot",
@@ -34,7 +34,7 @@
     "src": "node_modules/@mdi/font/fonts/materialdesignicons-webfont.woff2"
   },
   "resources/lang/ru.json": {
-    "file": "assets/ru-CgO6bdFC.js",
+    "file": "assets/ru-D9dkMq7f.js",
     "name": "ru",
     "src": "resources/lang/ru.json",
     "isDynamicEntry": true

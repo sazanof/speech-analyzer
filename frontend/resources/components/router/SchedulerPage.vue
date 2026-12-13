@@ -25,10 +25,10 @@ export default {
                 next_runs: []
             },
             presets: [
-                { label: 'Каждые 10 минут', cron: '*/10 * * * *' },
-                { label: 'Каждый час', cron: '0 * * * *' },
-                { label: 'Каждые 4 часа', cron: '0 */4 * * *' },
-                { label: 'Каждый день в 09:00', cron: '0 9 * * *' }
+                { label: 'Every 10 minutes', cron: '*/10 * * * *' },
+                { label: 'Every hour', cron: '0 * * * *' },
+                { label: 'Every 4 hours', cron: '0 */4 * * *' },
+                { label: 'Every day at 09:00', cron: '0 9 * * *' }
             ],
             handler: null
         }
@@ -39,7 +39,7 @@ export default {
         }
     },
     async created() {
-        this.$store.commit('setTitle', 'Планировщик')
+        this.$store.commit('setTitle', this.$t('Scheduler'))
         await this.load()
         this.handler = setInterval(this.load, 5000)
     },
@@ -57,7 +57,7 @@ export default {
                 this.jobs = jobs.data
                 this.health = health.data
             } catch (e) {
-                this.$store.commit('addNotification', createErrorNotification(e.response?.data?.message || 'Не удалось загрузить планировщик'))
+                this.$store.commit('addNotification', createErrorNotification(e.response?.data?.message || this.$t('Failed to load scheduler')))
             } finally {
                 this.loading = false
             }
@@ -65,10 +65,10 @@ export default {
         async runJob(job) {
             try {
                 await axios.post(`/admin/scheduler/jobs/${job.key}/run`)
-                this.$store.commit('addNotification', createSuccessNotification(`Запущено: ${job.title}`))
+                this.$store.commit('addNotification', createSuccessNotification(`${this.$t('Started')}: ${job.title}`))
                 await this.load()
             } catch (e) {
-                this.$store.commit('addNotification', createErrorNotification(e.response?.data?.message || 'Ошибка запуска'))
+                this.$store.commit('addNotification', createErrorNotification(e.response?.data?.message || this.$t('Run failed')))
             }
         },
         async toggleJob(job) {
@@ -77,7 +77,7 @@ export default {
                 await axios.post(`/admin/scheduler/jobs/${job.key}/${action}`)
                 await this.load()
             } catch (e) {
-                this.$store.commit('addNotification', createErrorNotification(e.response?.data?.message || 'Ошибка'))
+                this.$store.commit('addNotification', createErrorNotification(e.response?.data?.message || this.$t('Error')))
             }
         },
         openEdit(job) {
@@ -103,10 +103,10 @@ export default {
                 })
                 this.model.next_runs = res.data.next_runs || []
                 this.editOpen = false
-                this.$store.commit('addNotification', createSuccessNotification('Расписание сохранено'))
+                this.$store.commit('addNotification', createSuccessNotification(this.$t('Schedule saved')))
                 await this.load()
             } catch (e) {
-                this.$store.commit('addNotification', createErrorNotification(e.response?.data?.message || 'Проверьте cron'))
+                this.$store.commit('addNotification', createErrorNotification(e.response?.data?.message || this.$t('Check cron')))
             }
         },
         async openHistory(job) {
@@ -116,7 +116,7 @@ export default {
                 this.runs = res.data
                 this.historyOpen = true
             } catch (e) {
-                this.$store.commit('addNotification', createErrorNotification('Не удалось загрузить историю'))
+                this.$store.commit('addNotification', createErrorNotification(this.$t('Failed to load history')))
             }
         },
         async pauseAll() {
@@ -147,19 +147,19 @@ export default {
         <PageActions>
             <VBtn
                 prepend-icon="mdi-refresh"
-                text="Обновить"
+                :text="$t('Refresh')"
                 :loading="loading"
                 @click="load" />
             <VBtn
                 class="ml-2"
                 prepend-icon="mdi-pause"
-                text="Пауза всех"
+                :text="$t('Pause all')"
                 variant="tonal"
                 @click="pauseAll" />
             <VBtn
                 class="ml-2"
                 prepend-icon="mdi-play"
-                text="Возобновить всех"
+                :text="$t('Resume all')"
                 variant="tonal"
                 @click="resumeAll" />
         </PageActions>
@@ -169,32 +169,32 @@ export default {
             type="warning"
             variant="tonal"
             class="mb-4">
-            Планировщик не запущен. Проверьте <code>CALLS_ENABLE_SCHEDULER</code>.
+            {{ $t('Scheduler is not running. Check CALLS_ENABLE_SCHEDULER.') }}
         </VAlert>
 
         <VRow v-if="health" class="mb-4">
             <VCol cols="12" md="3">
                 <VCard variant="tonal">
                     <VCardText>
-                        <div class="text-caption">Планировщик</div>
-                        <div class="text-h6">{{ schedulerRunning ? 'работает' : 'остановлен' }}</div>
-                        <div class="text-caption">Задач: {{ health.scheduler?.jobs ?? 0 }}</div>
+                        <div class="text-caption">{{ $t('Scheduler') }}</div>
+                        <div class="text-h6">{{ schedulerRunning ? $t('Running') : $t('Stopped') }}</div>
+                        <div class="text-caption">{{ $t('Jobs') }}: {{ health.scheduler?.jobs ?? 0 }}</div>
                     </VCardText>
                 </VCard>
             </VCol>
             <VCol cols="12" md="3">
                 <VCard variant="tonal">
                     <VCardText>
-                        <div class="text-caption">База данных</div>
-                        <div class="text-h6">{{ health.database?.ok ? 'OK' : 'ошибка' }}</div>
+                        <div class="text-caption">{{ $t('Database') }}</div>
+                        <div class="text-h6">{{ health.database?.ok ? 'OK' : $t('Error') }}</div>
                     </VCardText>
                 </VCard>
             </VCol>
             <VCol cols="12" md="3">
                 <VCard variant="tonal">
                     <VCardText>
-                        <div class="text-caption">Speech analyzer</div>
-                        <div class="text-h6">{{ health.speech_analyzer?.success ? 'OK' : 'недоступен' }}</div>
+                        <div class="text-caption">{{ $t('Speech analyzer') }}</div>
+                        <div class="text-h6">{{ health.speech_analyzer?.success ? 'OK' : $t('Not configured') }}</div>
                     </VCardText>
                 </VCard>
             </VCol>
@@ -202,8 +202,8 @@ export default {
                 <VCard variant="tonal">
                     <VCardText>
                         <div class="text-caption">Novofon</div>
-                        <div class="text-h6">{{ health.novofon?.configured ? 'настроен' : 'нет ключа' }}</div>
-                        <div class="text-caption">Последний sync: {{ formatDate(health.novofon?.last_sync) }}</div>
+                        <div class="text-h6">{{ health.novofon?.configured ? $t('Configured') : $t('Not configured') }}</div>
+                        <div class="text-caption">{{ $t('Last sync') }}: {{ formatDate(health.novofon?.last_sync) }}</div>
                     </VCardText>
                 </VCard>
             </VCol>
@@ -225,7 +225,7 @@ export default {
                     class="ml-3"
                     :color="job.enabled ? 'success' : 'grey'"
                     variant="tonal">
-                    {{ job.enabled ? 'включено' : 'пауза' }}
+                    {{ job.enabled ? $t('Enabled') : $t('Pause') }}
                 </VChip>
                 <VSpacer />
                 <VProgressCircular
@@ -240,14 +240,14 @@ export default {
                     <VChip size="small" prepend-icon="mdi-clock-outline">{{ job.cron }}</VChip>
                     <VChip size="small" prepend-icon="mdi-earth">{{ job.timezone }}</VChip>
                     <VChip size="small" prepend-icon="mdi-calendar-arrow-right">
-                        следующий: {{ formatDate(job.next_run_at) }}
+                        {{ $t('Next run') }}: {{ formatDate(job.next_run_at) }}
                     </VChip>
                     <VChip
                         v-if="job.last_run"
                         size="small"
                         :color="statusColor(job.last_run.status)"
                         variant="tonal">
-                        последний: {{ job.last_run.status }} · {{ job.last_run.duration_ms }} ms
+                        {{ $t('Last run') }}: {{ job.last_run.status }} · {{ job.last_run.duration_ms }} ms
                     </VChip>
                 </div>
                 <VAlert
@@ -262,22 +262,22 @@ export default {
             <VCardActions>
                 <VBtn
                     prepend-icon="mdi-play"
-                    text="Запустить"
+                    :text="$t('Run')"
                     :disabled="job.running || !job.enabled"
                     @click="runJob(job)" />
                 <VBtn
                     :prepend-icon="job.enabled ? 'mdi-pause' : 'mdi-play'"
-                    :text="job.enabled ? 'Пауза' : 'Возобновить'"
+                    :text="job.enabled ? $t('Pause') : $t('Resume')"
                     variant="text"
                     @click="toggleJob(job)" />
                 <VBtn
                     prepend-icon="mdi-pencil"
-                    text="Расписание"
+                    :text="$t('Schedule')"
                     variant="text"
                     @click="openEdit(job)" />
                 <VBtn
                     prepend-icon="mdi-history"
-                    text="История"
+                    :text="$t('History')"
                     variant="text"
                     @click="openHistory(job)" />
             </VCardActions>
@@ -285,7 +285,7 @@ export default {
 
         <ModalDialog
             v-model="editOpen"
-            :title="`Расписание: ${model.title}`">
+            :title="`${$t('Schedule')}: ${model.title}`">
             <VTextField
                 v-model="model.cron"
                 label="Cron"
@@ -297,18 +297,18 @@ export default {
                     :key="preset.cron"
                     size="small"
                     @click="applyPreset(preset.cron)">
-                    {{ preset.label }}
+                    {{ $t(preset.label) }}
                 </VChip>
             </div>
             <VTextField
                 v-model="model.timezone"
-                label="Timezone"
+                :label="$t('Timezone')"
                 class="mb-3" />
             <VSwitch
                 v-model="model.enabled"
-                label="Включено"
+                :label="$t('Enabled')"
                 class="mb-3" />
-            <div class="text-caption mb-2">Ближайшие запуски:</div>
+            <div class="text-caption mb-2">{{ $t('Next runs') }}:</div>
             <div class="d-flex flex-wrap ga-2">
                 <VChip
                     v-for="item in model.next_runs"
@@ -321,22 +321,22 @@ export default {
             <template #actions>
                 <VBtn
                     prepend-icon="mdi-content-save"
-                    text="Сохранить"
+                    :text="$t('Save')"
                     @click="saveJob" />
             </template>
         </ModalDialog>
 
         <ModalDialog
             v-model="historyOpen"
-            :title="`История: ${historyJob?.title || ''}`">
+            :title="`${$t('History')}: ${historyJob?.title || ''}`">
             <VTable density="compact">
                 <thead>
                     <tr>
-                        <th>Начало</th>
-                        <th>Триггер</th>
-                        <th>Статус</th>
-                        <th>Длительность</th>
-                        <th>Ошибка</th>
+                        <th>{{ $t('Start') }}</th>
+                        <th>{{ $t('Trigger') }}</th>
+                        <th>{{ $t('Status') }}</th>
+                        <th>{{ $t('Duration') }}</th>
+                        <th>{{ $t('Error') }}</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -355,7 +355,7 @@ export default {
                         <td class="text-error">{{ run.error || '' }}</td>
                     </tr>
                     <tr v-if="runs.length === 0">
-                        <td colspan="5" class="text-center text-medium-emphasis">Запусков ещё не было</td>
+                        <td colspan="5" class="text-center text-medium-emphasis">{{ $t('No runs yet') }}</td>
                     </tr>
                 </tbody>
             </VTable>

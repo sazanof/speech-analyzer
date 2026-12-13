@@ -5,6 +5,7 @@ import ChartPage from '../../components/router/ChartPage.vue'
 import DashboardPage from '../../components/router/DashboardPage.vue'
 import DictionariesPage from '../../components/router/DictionariesPage.vue'
 import VirtualNumbersPage from '../../components/router/VirtualNumbersPage.vue'
+import SettingsPage from '../../components/router/SettingsPage.vue'
 import SchedulerPage from '../../components/router/SchedulerPage.vue'
 import LogsPage from '../../components/router/LogsPage.vue'
 
@@ -40,14 +41,22 @@ const routes = [
         name: 'dictionaries'
     },
     {
-        path: '/settings/scheduler',
-        component: SchedulerPage,
-        name: 'scheduler'
-    },
-    {
-        path: '/settings/logs',
-        component: LogsPage,
-        name: 'logs'
+        path: '/settings',
+        component: SettingsPage,
+        name: 'settings',
+        redirect: { name: 'settings.scheduler' },
+        children: [
+            {
+                path: 'scheduler',
+                component: SchedulerPage,
+                name: 'settings.scheduler'
+            },
+            {
+                path: 'logs',
+                component: LogsPage,
+                name: 'settings.logs'
+            }
+        ]
     }
 
 ]

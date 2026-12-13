@@ -27,7 +27,7 @@ export default {
         }
     },
     async created() {
-        this.$store.commit('setTitle', 'Логи вебхуков')
+        this.$store.commit('setTitle', this.$t('Webhook logs'))
         await this.load()
         this.startTimer()
     },
@@ -72,7 +72,7 @@ export default {
                 this.logFile = res.data.log_file
                 this.rotation = res.data.rotation
             } catch (e) {
-                this.$store.commit('addNotification', createErrorNotification(e.response?.data?.message || 'Не удалось загрузить логи'))
+                this.$store.commit('addNotification', createErrorNotification(e.response?.data?.message || this.$t('Failed to load logs')))
             } finally {
                 this.loading = false
             }
@@ -110,13 +110,13 @@ export default {
         <PageActions>
             <VBtn
                 prepend-icon="mdi-refresh"
-                text="Обновить"
+                :text="$t('Refresh')"
                 :loading="loading"
                 @click="load" />
             <VBtn
                 class="ml-2"
                 :prepend-icon="auto ? 'mdi-pause' : 'mdi-play'"
-                :text="auto ? 'Пауза' : 'Автообновление'"
+                :text="auto ? $t('Pause') : $t('Auto refresh')"
                 variant="tonal"
                 @click="auto = !auto" />
         </PageActions>
@@ -126,14 +126,14 @@ export default {
                 <VSelect
                     v-model="interval"
                     :items="[10, 30, 60, 300]"
-                    label="Интервал, сек"
+                    :label="$t('Interval, sec')"
                     density="compact" />
             </VCol>
             <VCol cols="12" md="3">
                 <VSelect
                     v-model="event"
                     :items="events"
-                    label="Событие"
+                    :label="$t('Event')"
                     clearable
                     density="compact" />
             </VCol>
@@ -141,14 +141,14 @@ export default {
                 <VSelect
                     v-model="status"
                     :items="statuses"
-                    label="Статус"
+                    :label="$t('Status')"
                     clearable
                     density="compact" />
             </VCol>
             <VCol cols="12" md="3">
                 <VTextField
                     v-model="query"
-                    label="Поиск"
+                    :label="$t('Search')"
                     clearable
                     density="compact"
                     @keyup.enter="load" />
@@ -161,17 +161,17 @@ export default {
             variant="tonal"
             density="compact"
             class="mb-3">
-            Файл: <code>{{ logFile }}</code>
-            <span v-if="rotation"> · ротация {{ fileSize(rotation.max_bytes) }}, хранится {{ rotation.backups }} файлов</span>
+            {{ $t('File') }}: <code>{{ logFile }}</code>
+            <span v-if="rotation"> · {{ $t('Rotation') }} {{ fileSize(rotation.max_bytes) }}, {{ $t('Kept files') }} {{ rotation.backups }}</span>
         </VAlert>
 
         <VTable density="compact" class="elevation-1">
             <thead>
                 <tr>
-                    <th>Время</th>
-                    <th>Событие</th>
-                    <th>Статус</th>
-                    <th>Call session</th>
+                    <th>{{ $t('Time') }}</th>
+                    <th>{{ $t('Event') }}</th>
+                    <th>{{ $t('Status') }}</th>
+                    <th>{{ $t('Call session') }}</th>
                     <th>IP</th>
                     <th />
                 </tr>
@@ -209,14 +209,14 @@ export default {
                 </template>
                 <tr v-if="items.length === 0">
                     <td colspan="6" class="text-center text-medium-emphasis py-6">
-                        Записей нет
+                        {{ $t('No records') }}
                     </td>
                 </tr>
             </tbody>
         </VTable>
 
         <div v-if="files.length" class="mt-4 text-caption">
-            Файлы:
+            {{ $t('Files') }}:
             <span v-for="file in files" :key="file.name" class="mr-3">
                 {{ file.name }} ({{ fileSize(file.size) }})
             </span>
