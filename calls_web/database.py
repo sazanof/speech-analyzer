@@ -14,10 +14,10 @@ engine = create_engine(
 
 
 def create_db_and_tables() -> None:
-    # Import models so SQLModel knows about all tables before create_all.
-    import calls_web.models  # noqa: F401
+    from calls_web.models import CALLS_TABLES
 
-    SQLModel.metadata.create_all(engine)
+    # Only calls-web tables, even when the merged app has speech models in the same metadata.
+    SQLModel.metadata.create_all(engine, tables=CALLS_TABLES)
 
 
 def get_session():

@@ -18,13 +18,13 @@ migrate:
 update: down build up migrate
 
 calls-up:
-	docker compose up -d db web calls-web
+	docker compose up -d db web
 
 calls-logs:
-	docker compose logs -f calls-web
+	docker compose logs -f web
 
 calls-migrate:
-	docker compose exec calls-web alembic -c calls_alembic.ini upgrade head
+	docker compose exec web alembic -c calls_alembic.ini upgrade head
 
 calls-cli:
-	docker compose exec calls-web python -m calls_web.cli --help
+	docker compose exec web python -m calls_web.cli --help

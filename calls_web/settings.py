@@ -1,5 +1,7 @@
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
+from classes.settings import settings as speech_settings
+
 
 class CallsSettings(BaseSettings):
     model_config = SettingsConfigDict(
@@ -12,7 +14,9 @@ class CallsSettings(BaseSettings):
 
     APP_NAME: str = "Calls"
     APP_ENV: str = "development"
-    DATABASE_URL: str = "sqlite:///./calls.db"
+    # By default the merged app shares the speech-analyzer PostgreSQL database.
+    # Set CALLS_DATABASE_URL to use a separate database.
+    DATABASE_URL: str = str(speech_settings.database_url)
     AUTO_CREATE_TABLES: bool = True
     ENABLE_SCHEDULER: bool = False
     LEGACY_MYSQL_URL: str = ""

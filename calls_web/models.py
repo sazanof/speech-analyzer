@@ -221,3 +221,21 @@ class AppSetting(SQLModel, table=True):
     key: str = Field(primary_key=True)
     value: Optional[str] = Field(default=None, sa_column=Column(Text, nullable=True))
     updated_at: datetime = Field(default_factory=utcnow, sa_column=Column(DateTime, nullable=False))
+
+
+CALLS_TABLES = [
+    User.__table__,
+    Employee.__table__,
+    VirtualNumber.__table__,
+    Scenario.__table__,
+    ScenarioOperation.__table__,
+    Status.__table__,
+    Group.__table__,
+    EmployeeGroup.__table__,
+    Search.__table__,
+    UserDashboard.__table__,
+    DashboardPanel.__table__,
+    Call.__table__,
+    WebhookEvent.__table__,
+    AppSetting.__table__,
+]

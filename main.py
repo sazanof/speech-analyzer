@@ -1,7 +1,7 @@
 from contextlib import asynccontextmanager
 
 import uvicorn
-from fastapi import FastAPI, Depends
+from fastapi import FastAPI
 
 from classes.logger import Logger
 from database.migrations import MigrationManager
@@ -12,7 +12,10 @@ from routes.dictionaries import dictionaries
 from routes.recordings import recordings
 from routes.tags import tags
 
-from database.database import db_manager
+from calls_web.app import install as install_calls_web
+from calls_web.database import create_db_and_tables as create_calls_tables
+from calls_web.scheduler import start_scheduler_thread
+from calls_web.settings import settings as calls_settings
 from classes.settings import settings
 from threads.analyze_text_thread import TaskProcessor
 from threads.recognize_record_thread import recognize_thread
@@ -24,12 +27,17 @@ async def lifespan(app: FastAPI):
     TaskCleanup.reset_stuck_tasks()
     # Только если используем Nuitka (проверка скомпилированного режима)
     MigrationManager.run_migrations()
+    if calls_settings.AUTO_CREATE_TABLES:
+        create_calls_tables()
     Logger.info('Generator lifespan at start of app')
     recognize_thread.start()
 
     # Инициализация обработчика задач
     analyze_text_processor = TaskProcessor(max_workers=4)
     analyze_text_processor.start_fetcher(interval=30)
+
+    if calls_settings.ENABLE_SCHEDULER:
+        start_scheduler_thread()
 
     yield
     # Останавливаем потоки при завершении
@@ -65,6 +73,9 @@ app.include_router(dictionaries)
 
 app.include_router(conversations)
 app.include_router(tags)
+
+# Laravel replacement: auth, calls, searches, dashboards, webhooks and Vue UI.
+install_calls_web(app)
 
 # your app code here
 

@@ -14,36 +14,16 @@ services:
       - ENABLE_IP_WHITELIST=${ENABLE_IP_WHITELIST:-true}
       - ALLOWED_IPS=${ALLOWED_IPS}
       - TRUSTED_PROXIES=${TRUSTED_PROXIES}
+      - CALLS_DATABASE_URL=postgresql://${DB_USER}:${DB_PASSWORD}@db:${DB_PORT:-5432}/${DB_DB}
+      - CALLS_SPEECH_ANALYZER_URL=http://127.0.0.1:8000
+      - CALLS_ENABLE_SCHEDULER=${CALLS_ENABLE_SCHEDULER:-true}
+      - CALLS_AUTH_MODE=${CALLS_AUTH_MODE:-local}
+      - CALLS_NOVOFON_ALLOWED_IPS=${CALLS_NOVOFON_ALLOWED_IPS:-}
     depends_on:
       db:
         condition: service_healthy
     volumes:
       - whisper-cache:/app/whisper-cache
-    restart: unless-stopped
-    healthcheck:
-      test: [ "CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')" ]
-      interval: 30s
-      timeout: 10s
-      retries: 3
-
-  calls-web:
-    build: .
-    image: speech-analyzer-app
-    command: [ "uvicorn", "calls_web.main:app", "--host", "0.0.0.0", "--port", "8000" ]
-    env_file:
-      - .env
-    ports:
-      - "8001:8000"
-    environment:
-      - CALLS_DATABASE_URL=postgresql://${DB_USER}:${DB_PASSWORD}@db:${DB_PORT:-5432}/${DB_DB}
-      - CALLS_SPEECH_ANALYZER_URL=http://web:8000
-      - CALLS_ENABLE_SCHEDULER=${CALLS_ENABLE_SCHEDULER:-true}
-      - CALLS_AUTH_MODE=${CALLS_AUTH_MODE:-local}
-    depends_on:
-      db:
-        condition: service_healthy
-      web:
-        condition: service_started
     restart: unless-stopped
     healthcheck:
       test: [ "CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')" ]
