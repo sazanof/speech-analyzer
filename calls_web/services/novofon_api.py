@@ -136,18 +136,18 @@ def sync_all(session: Session) -> dict:
         ).first()
         if number is None:
             number = VirtualNumber(virtual_number_id=number_id)
-        number.number = str(_pick(item, "virtual_phone_number", "number", default=number.number or ""))
+        number.number = str(_pick(item, "virtual_phone_number", "virtualPhoneNumber", "number", default=number.number or ""))
         number.type = _pick(item, "type", default=number.type)
         number.prefix = _pick(item, "prefix", default=number.prefix)
         number.status = _pick(item, "status", default=number.status)
         number.category = _pick(item, "category", default=number.category)
-        number.activation_date = _dt(_pick(item, "activation_date", default=number.activation_date))
+        number.activation_date = _dt(_pick(item, "activation_date", "activationDate", default=number.activation_date))
         session.add(number)
         session.flush()
         counters["numbers"] += 1
 
         for scenario_item in _pick(item, "scenarios", default=[]) or []:
-            scenario_id = int(_pick(scenario_item, "scenario_id", "id"))
+            scenario_id = int(_pick(scenario_item, "scenario_id", "scenarioId", "id"))
             scenario = session.exec(
                 select(Scenario).where(Scenario.scenario_id == scenario_id)
             ).first()
@@ -211,7 +211,7 @@ def sync_all(session: Session) -> dict:
 
         member_employee_ids = []
         for member in _pick(item, "members", default=[]) or []:
-            employee_id = int(_pick(member, "employee_id", "id"))
+            employee_id = int(_pick(member, "employee_id", "employeeId", "id"))
             employee = session.exec(
                 select(Employee).where(Employee.employee_id == employee_id)
             ).first()

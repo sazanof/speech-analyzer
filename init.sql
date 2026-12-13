@@ -1,0 +1,2 @@
+-- Optional Postgres initialization hook.
+-- The service creates its tables on startup in development or via Alembic in production.

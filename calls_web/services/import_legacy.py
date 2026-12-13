@@ -1,8 +1,9 @@
 import json
 import logging
+from datetime import datetime
 from typing import Any
 
-from sqlalchemy import create_engine, inspect, text
+from sqlalchemy import DateTime, create_engine, inspect, text
 from sqlmodel import Session
 
 from calls_web.database import engine as target_engine
@@ -63,6 +64,22 @@ def _decode_json(value: Any) -> Any:
     return value
 
 
+def _decode_datetime(value: Any) -> Any:
+    if isinstance(value, datetime) or value is None:
+        return value
+    if isinstance(value, str) and value:
+        for fmt in ("%Y-%m-%d %H:%M:%S", "%Y-%m-%d", "%d.%m.%Y %H:%M:%S"):
+            try:
+                return datetime.strptime(value, fmt)
+            except ValueError:
+                continue
+        try:
+            return datetime.fromisoformat(value.replace("Z", "+00:00")).replace(tzinfo=None)
+        except ValueError:
+            return value
+    return value
+
+
 def import_legacy(source_url: str | None = None, truncate: bool = False) -> dict:
     source_url = source_url or settings.LEGACY_MYSQL_URL
     if not source_url:
@@ -86,7 +103,7 @@ def import_legacy(source_url: str | None = None, truncate: bool = False) -> dict
                     logger.warning("Legacy table %s is missing; skipped", table_name)
                     continue
 
-                target_columns = set(model.__table__.columns.keys())
+                target_columns = model.__table__.columns
                 rows = source.execute(text(f"SELECT * FROM `{table_name}`")).mappings().all()
                 payload = []
                 for row in rows:
@@ -96,6 +113,8 @@ def import_legacy(source_url: str | None = None, truncate: bool = False) -> dict
                             continue
                         if key in JSON_COLUMNS.get(table_name, set()):
                             value = _decode_json(value)
+                        elif isinstance(target_columns[key].type, DateTime):
+                            value = _decode_datetime(value)
                         item[key] = value
                     payload.append(item)
 
