@@ -21,6 +21,24 @@ class Settings(BaseSettings):
     TRUSTED_PROXIES: str = ""
     ENABLE_IP_WHITELIST: bool = False
 
+    # Логирование
+    LOG_LEVEL: str = "DEBUG"
+    WHISPER_LOG_LEVEL: str = "INFO"
+
+    # Whisper / распознавание
+    WHISPER_MODEL: str = "medium"
+    WHISPER_DEVICE: str = "cpu"
+    WHISPER_COMPUTE_TYPE: str = "int8"
+    WHISPER_LANGUAGE: str = "ru"
+    WHISPER_BEAM_SIZE: int = 1
+    WHISPER_VAD: bool = True
+    WHISPER_CPU_THREADS: int = 0
+    WHISPER_DOWNLOAD_ROOT: str | None = None
+
+    # Загрузка аудио
+    DOWNLOAD_CONNECT_TIMEOUT: int = 10
+    DOWNLOAD_READ_TIMEOUT: int = 60
+
     # Преобразуем строки в списки IP/сетей
     @property
     def allowed_networks(self) -> List:

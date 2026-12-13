@@ -1,15 +1,9 @@
-import time
-
-from sqlmodel import create_engine, SQLModel, Session, text
-from psycopg2 import OperationalError
+from sqlmodel import create_engine, SQLModel, Session
 from contextlib import contextmanager, AbstractContextManager
 from classes.logger import Logger
 
 from classes.settings import settings
 from database.migrations import MigrationManager
-
-MAX_RETRIES = 3
-RETRY_DELAY = 0.3
 
 # IMPORT MODELS #
 
@@ -17,7 +11,11 @@ RETRY_DELAY = 0.3
 
 class DatabaseManager:
     def __init__(self):
-        self.engine = create_engine(str(settings.database_url))
+        self.engine = create_engine(
+            str(settings.database_url),
+            pool_pre_ping=True,
+            pool_recycle=1800,
+        )
 
         # Создаем таблицы только в dev/test режиме
         if MigrationManager.is_development():
@@ -35,24 +33,18 @@ class DatabaseManager:
 
     @contextmanager
     def write_session(self, expire_on_commit: bool = False) -> AbstractContextManager[Session]:
-        session = None
-        for attempt in range(MAX_RETRIES):
-            try:
-                session = Session(self.engine, expire_on_commit=expire_on_commit)
-                yield session
-                session.commit()
-                break
-            except OperationalError as e:
-                Logger.warn(f"Ошибка PostgreSQL (попытка {attempt + 1}/{MAX_RETRIES}): {e}")
-                if session:
-                    session.rollback()
-                if attempt < MAX_RETRIES - 1:
-                    time.sleep(RETRY_DELAY * (attempt + 1))
-                    continue
-                raise
-            finally:
-                if session:
-                    session.close()
+        # Раньше здесь был цикл "ретраев", который не переисполнял тело with:
+        # при OperationalError исключение проглатывалось, а изменения терялись.
+        # Честный ретрай требует повторного выполнения операции на уровне вызывающего кода.
+        session = Session(self.engine, expire_on_commit=expire_on_commit)
+        try:
+            yield session
+            session.commit()
+        except Exception:
+            session.rollback()
+            raise
+        finally:
+            session.close()
 
 
 db_manager = DatabaseManager()

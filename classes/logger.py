@@ -1,27 +1,27 @@
 import uvicorn.logging as u_logging
 import logging
 
+from classes.settings import settings
+
 FORMAT: str = "%(levelprefix)s %(asctime)s [%(threadName)s]  [%(name)s]  %(message)s"
 
+log_level = getattr(logging, settings.LOG_LEVEL.upper(), logging.INFO)
+
 logger = logging.getLogger("logger")
-logger.setLevel(logging.DEBUG)
+logger.setLevel(log_level)
 console_handler = logging.StreamHandler()
-console_handler.setLevel(logging.DEBUG)
+console_handler.setLevel(log_level)
 formatter = u_logging.DefaultFormatter(FORMAT, datefmt="%Y-%m-%d %H:%M:%S")
 console_handler.setFormatter(formatter)
 logger.addHandler(console_handler)
-#
-# # 1. Получаем логгер библиотеки
-# whisper_logger = logging.getLogger("faster_whisper")
-#
-# # 2. Запрещаем ему отправлять логи выше (в root логгер), чтобы не было дублей
-# whisper_logger.propagate = False
-#
-# # 3. Добавляем ему ваш готовый console_handler с uvicorn-форматированием
-# whisper_logger.addHandler(console_handler)
-#
-# # 4. Устанавливаем нужный уровень (например, INFO, чтобы не спамить DEBUG-ом из недр CTranslate2)
-# whisper_logger.setLevel(logging.INFO)
+
+# faster-whisper не должен спамить DEBUG-ом из недр CTranslate2.
+# Свой handler нужен потому, что root-логгер приложением не настраивается.
+whisper_logger = logging.getLogger("faster_whisper")
+whisper_logger.setLevel(getattr(logging, settings.WHISPER_LOG_LEVEL.upper(), logging.INFO))
+whisper_logger.propagate = False
+if not whisper_logger.handlers:
+    whisper_logger.addHandler(console_handler)
 
 
 class Logger:

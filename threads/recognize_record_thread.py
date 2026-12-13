@@ -100,8 +100,11 @@ class RecognizeThread:
             Logger.info(f'Starting recognition for task: {task.id}')
 
             # Выполняем распознавание
-            analyzer = ConversationAnalyzer("medium")
-            analysis = analyzer.analyze(task.path)
+            analyzer = ConversationAnalyzer()
+            try:
+                analysis = analyzer.analyze(task.path)
+            finally:
+                analyzer.cleanup_temp_files()
 
             with write_session() as session:
                 # Обновляем запись после завершения обработки
@@ -115,7 +118,6 @@ class RecognizeThread:
                     session.add(db_record)
                     session.commit()
 
-            analyzer.cleanup_temp_files()
             Logger.info(f'Successfully processed task: {task.id}')
 
         except Exception as e:

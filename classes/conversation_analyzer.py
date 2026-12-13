@@ -1,8 +1,7 @@
-import logging
 import os
-import time
 import tempfile
-from dataclasses import asdict
+import threading
+import uuid
 
 import requests
 from datetime import timedelta
@@ -10,33 +9,63 @@ from typing import List, Union
 from faster_whisper import WhisperModel
 from pydub import AudioSegment
 from urllib.parse import urlparse
+
+from classes.logger import Logger
+from classes.settings import settings
 from models.recognizer_models import Utterance, ConversationAnalysis
 
 os.environ["HF_HUB_DISABLE_SYMLINKS_WARNING"] = "1"
 
-logging.basicConfig(
-    level=logging.INFO,
-    format='%(asctime)s - %(levelname)s - %(message)s'
-)
-# Устанавливаем уровень INFO именно для faster_whisper
-logger = logging.getLogger("faster_whisper")
-logger.setLevel(logging.DEBUG) # DEBUG покажет максимум деталей
+# faster-whisper/ctranslate2 не документируют потокобезопасность transcribe,
+# поэтому кэшируем модель на поток: без перезагрузки весов на каждую задачу,
+# но и без одновременного использования одного инстанса из разных воркеров.
+_model_local = threading.local()
+_model_load_lock = threading.Lock()
+
+
+def _get_whisper_model(model_name: str, device: str, compute_type: str) -> WhisperModel:
+    key = (model_name, device, compute_type, settings.WHISPER_DOWNLOAD_ROOT)
+    if getattr(_model_local, "key", None) == key:
+        return _model_local.model
+
+    with _model_load_lock:
+        kwargs = {
+            "model_size_or_path": model_name,
+            "device": device,
+            "compute_type": compute_type,
+        }
+        if settings.WHISPER_DOWNLOAD_ROOT:
+            kwargs["download_root"] = settings.WHISPER_DOWNLOAD_ROOT
+        if settings.WHISPER_CPU_THREADS > 0:
+            kwargs["cpu_threads"] = settings.WHISPER_CPU_THREADS
+        model = WhisperModel(**kwargs)
+
+    _model_local.model = model
+    _model_local.key = key
+    return model
+
 
 class ConversationAnalyzer:
-    def __init__(self, model_name: str = "large"):
-        if not os.path.exists('./tmp'):
-            os.makedirs('./tmp', mode=0o755, exist_ok=True)
+    def __init__(
+        self,
+        model_name: str | None = None,
+        device: str | None = None,
+        compute_type: str | None = None,
+    ):
         """
         Инициализация анализатора разговоров.
 
-        :param model_name: Название модели Whisper (по умолчанию "large")
+        :param model_name: модель Whisper; по умолчанию WHISPER_MODEL из env
         """
-        self.model = WhisperModel(
-            model_size_or_path="medium",
-            device="cpu",
-            compute_type="int8"
-        )
-        self.temp_files = []  # Для хранения путей временных файлов
+        if not os.path.exists('./tmp'):
+            os.makedirs('./tmp', mode=0o755, exist_ok=True)
+
+        # Инициализируем до загрузки модели: __del__ может сработать при ошибке __init__
+        self.temp_files = []
+        self.model_name = model_name or settings.WHISPER_MODEL
+        self.device = device or settings.WHISPER_DEVICE
+        self.compute_type = compute_type or settings.WHISPER_COMPUTE_TYPE
+        self.model = _get_whisper_model(self.model_name, self.device, self.compute_type)
 
     def __del__(self):
         """Удаление временных файлов при уничтожении объекта."""
@@ -54,7 +83,11 @@ class ConversationAnalyzer:
     def _download_from_url(self, url: str) -> str:
         """Скачивает файл по URL во временный файл и возвращает путь к нему."""
         try:
-            response = requests.get(url, stream=True)
+            response = requests.get(
+                url,
+                stream=True,
+                timeout=(settings.DOWNLOAD_CONNECT_TIMEOUT, settings.DOWNLOAD_READ_TIMEOUT),
+            )
             response.raise_for_status()
 
             # Создаем временный файл с правильным расширением
@@ -63,9 +96,11 @@ class ConversationAnalyzer:
             temp_file = tempfile.NamedTemporaryFile(suffix=ext, delete=False)
             temp_path = temp_file.name
 
-            for chunk in response.iter_content(chunk_size=8192):
-                temp_file.write(chunk)
-            temp_file.close()
+            try:
+                for chunk in response.iter_content(chunk_size=8192):
+                    temp_file.write(chunk)
+            finally:
+                temp_file.close()
 
             self.temp_files.append(temp_path)
             return temp_path
@@ -99,19 +134,21 @@ class ConversationAnalyzer:
         else:
             raise ValueError("Поддерживаются только MP3 и WAV файлы")
 
-        # Создаем уникальные имена файлов
-        timestamp = int(time.time() * 1000)
+        channels = audio.split_to_mono()
+        if len(channels) < 2:
+            raise ValueError("Ожидался стереофайл (client/operator), получен моно")
+
+        # UUID исключает коллизии имён у параллельных воркеров
+        uid = uuid.uuid4().hex
 
         # Левый канал (клиент)
-        left_channel = audio.split_to_mono()[0]
-        left_path = f"./tmp/temp_left_{timestamp}.wav"
-        left_channel.export(left_path, format="wav")
+        left_path = f"./tmp/temp_left_{uid}.wav"
+        channels[0].export(left_path, format="wav")
         self.temp_files.append(left_path)
 
         # Правый канал (оператор)
-        right_channel = audio.split_to_mono()[1]
-        right_path = f"./tmp/temp_right_{timestamp}.wav"
-        right_channel.export(right_path, format="wav")
+        right_path = f"./tmp/temp_right_{uid}.wav"
+        channels[1].export(right_path, format="wav")
         self.temp_files.append(right_path)
 
         return left_path, right_path
@@ -121,16 +158,16 @@ class ConversationAnalyzer:
         segments, info = self.model.transcribe(
             audio_path,
             temperature=0,
-            language="ru",
+            language=settings.WHISPER_LANGUAGE,
             condition_on_previous_text=False,  # Критично важно!
-            beam_size=1,  # Уменьшить beam search (было 5 по умолчанию)
+            beam_size=settings.WHISPER_BEAM_SIZE,
             best_of=1,  # Уменьшить количество кандидатов
-            vad_filter=True,  # Фильтр пауз для ускорения
+            vad_filter=settings.WHISPER_VAD,  # Фильтр пауз для ускорения
             vad_parameters=dict(
                 threshold=0.5,
                 min_speech_duration_ms=250,
                 min_silence_duration_ms=100
-            )
+            ) if settings.WHISPER_VAD else None
         )
         result_segments = []
         for seg in segments:
@@ -140,7 +177,6 @@ class ConversationAnalyzer:
                 'end': seg.end
             })
 
-        time.sleep(1)  # Можно убрать или оставить
         return result_segments
     @staticmethod
     def format_time(seconds: float) -> str:
@@ -237,7 +273,7 @@ class ConversationAnalyzer:
         # Разделяем стереофайл на два монофайла
         left_path, right_path = self.split_stereo_audio(local_path)
 
-        print(audio_source)
+        Logger.debug(f"Analyzing audio: {audio_source}")
 
         # Транскрибируем оба канала
         client_segments = self.transcribe_audio(left_path)

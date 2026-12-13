@@ -21,11 +21,13 @@ RUN pip install --no-cache-dir -r requirements.txt
 
 COPY . .
 
-RUN useradd -m -u 1000 calls && chown -R calls:calls /app
+RUN mkdir -p /app/whisper-cache && \
+    useradd -m -u 1000 calls && \
+    chown -R calls:calls /app
 USER calls
 
-# Устанавливаем переменную окружения для кэша
-ENV WHISPER_CACHE_DIR=/app/whisper-cache
+# faster-whisper использует кэш Hugging Face, а не WHISPER_CACHE_DIR
+ENV HF_HOME=/app/whisper-cache
 
 EXPOSE 8000
 
