@@ -15,7 +15,9 @@ from routes.tags import tags
 from calls_web.app import install as install_calls_web
 from calls_web.database import create_db_and_tables as create_calls_tables
 from calls_web.scheduler import shutdown_scheduler, start_scheduler_thread
+from calls_web.services.workers import register_worker, unregister_worker
 from calls_web.settings import settings as calls_settings
+from classes.worker_logging import worker_log_path
 from classes.settings import settings
 from threads.analyze_text_thread import TaskProcessor
 from threads.recognize_record_thread import recognize_thread
@@ -31,10 +33,24 @@ async def lifespan(app: FastAPI):
         create_calls_tables()
     Logger.info('Generator lifespan at start of app')
     recognize_thread.start()
+    register_worker(
+        "recognize",
+        "Recognition",
+        "Recognition worker",
+        str(worker_log_path("recognize")),
+        recognize_thread.status,
+    )
 
     # Инициализация обработчика задач
     analyze_text_processor = TaskProcessor(max_workers=4)
     analyze_text_processor.start_fetcher(interval=30)
+    register_worker(
+        "analyze",
+        "Analysis",
+        "Analysis worker",
+        str(worker_log_path("analyze")),
+        analyze_text_processor.status,
+    )
 
     if calls_settings.ENABLE_SCHEDULER:
         start_scheduler_thread()
@@ -42,6 +58,8 @@ async def lifespan(app: FastAPI):
     yield
     # Останавливаем потоки при завершении
     shutdown_scheduler()
+    unregister_worker("recognize")
+    unregister_worker("analyze")
     recognize_thread.stop()
     analyze_text_processor.shutdown()
     # Clean up the ML entities and release the resources

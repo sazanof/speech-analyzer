@@ -1,6 +1,7 @@
 import json
 from collections import deque
 from datetime import datetime
+from pathlib import Path
 from typing import Optional
 
 from calls_web.services.webhook_log import _log_path
@@ -22,6 +23,30 @@ def log_files() -> list[dict]:
                 }
             )
     return items
+
+
+def files_for(path: Path) -> list[dict]:
+    if not path.parent.exists():
+        return []
+    items = []
+    for item in sorted(path.parent.glob(f"{path.name}*"), key=lambda p: p.stat().st_mtime, reverse=True):
+        if item.is_file():
+            stat = item.stat()
+            items.append(
+                {
+                    "name": item.name,
+                    "size": stat.st_size,
+                    "modified_at": datetime.fromtimestamp(stat.st_mtime).isoformat(),
+                }
+            )
+    return items
+
+
+def tail_lines(path: Path, limit: int = 200) -> list[str]:
+    if not path.exists():
+        return []
+    with path.open("r", encoding="utf-8", errors="replace") as handle:
+        return list(deque((line.rstrip("\r\n") for line in handle), maxlen=limit))
 
 
 def tail_webhooks(

@@ -44,6 +44,12 @@ class Settings(BaseSettings):
     CALLS_WEB_TOKEN: str = ""
     CALLS_WEB_TIMEOUT: int = 10
 
+    # Логи фоновых воркеров: logs/<channel>.log
+    WORKER_LOG_ENABLED: bool = True
+    WORKER_LOG_DIR: str = "logs"
+    WORKER_LOG_MAX_BYTES: int = 10 * 1024 * 1024
+    WORKER_LOG_BACKUPS: int = 10
+
     # Преобразуем строки в списки IP/сетей
     @property
     def allowed_networks(self) -> List:

@@ -108,6 +108,12 @@ class CallsWebTestCase(unittest.TestCase):
         self.assertIn("items", response.json())
         self.assertIn("files", response.json())
 
+    def test_workers_api(self):
+        self.login()
+        response = self.client.get("/admin/workers")
+        self.assertEqual(response.status_code, 200)
+        self.assertIsInstance(response.json(), list)
+
     def test_search_and_calls_api(self):
         self.login()
         search = self.client.post(

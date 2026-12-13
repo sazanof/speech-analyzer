@@ -10,6 +10,7 @@ from sqlmodel import select, asc, col
 from classes.conversation_analyzer import ConversationAnalyzer
 from classes.daemon import Daemon
 from classes.logger import Logger
+from classes.worker_logging import worker_log
 from database.database import write_session
 from entities.enums.recording_task_status import RecordingTaskStatus
 from entities.recording_entity import RecordingEntity
@@ -28,6 +29,12 @@ class RecognizeThread:
         )
         self.lock = Lock()
         self.max_workers = max_workers
+        self.processed_count = 0
+        self.failed_count = 0
+        self.last_error: Optional[str] = None
+        self.last_activity: Optional[datetime] = None
+        self.started_at: Optional[datetime] = None
+        self.worker_thread: Optional[Daemon] = None
 
     def _watch(self):
         """Поток для поиска новых задач и добавления их в очередь"""
@@ -36,7 +43,7 @@ class RecognizeThread:
                 self._fetch_new_tasks()
                 time.sleep(10)
             except Exception as e:
-                Logger.err(f"Error in watcher thread: {str(e)} {type(e)}")
+                worker_log("recognize", f"Error in watcher thread: {e} {type(e)}", "warn")
                 time.sleep(30)
 
     def _fetch_new_tasks(self):
@@ -72,7 +79,7 @@ class RecognizeThread:
         """Добавляет задачу в очередь"""
         task = RecordingGet.model_validate(db_record.model_dump())
         self.task_queue.put(task)
-        Logger.debug(f'Added task to queue: {task.id}, path: {task.path}')
+        worker_log("recognize", f"Added task to queue: {task.id}, path: {task.path}", "debug")
 
     def _process_task(self, task: RecordingGet):
         """Обработка задачи распознавания"""
@@ -89,7 +96,7 @@ class RecognizeThread:
                     return
 
                 if db_record.recognize_status != RecordingTaskStatus.NEW.value:
-                    Logger.debug(f"Task {task.id} already in progress, skipping")
+                    worker_log("recognize", f"Task {task.id} already in progress, skipping", "debug")
                     return
 
                 db_record.recognize_status = RecordingTaskStatus.PENDING.value
@@ -97,7 +104,7 @@ class RecognizeThread:
                 session.add(db_record)
                 session.commit()
 
-            Logger.info(f'Starting recognition for task: {task.id}')
+            worker_log("recognize", f"Starting recognition for task: {task.id}")
 
             # Выполняем распознавание
             analyzer = ConversationAnalyzer()
@@ -118,10 +125,17 @@ class RecognizeThread:
                     session.add(db_record)
                     session.commit()
 
-            Logger.info(f'Successfully processed task: {task.id}')
+            with self.lock:
+                self.processed_count += 1
+                self.last_activity = datetime.now()
+            worker_log("recognize", f"Task {task.id} recognition finished")
 
         except Exception as e:
-            Logger.err(f"Error processing task {task.id}: {str(e)}")
+            with self.lock:
+                self.failed_count += 1
+                self.last_error = str(e)
+                self.last_activity = datetime.now()
+            worker_log("recognize", f"Error processing task {task.id}: {e}", "warn")
             self._mark_task_as_failed(task.id)
         finally:
             # Удаляем задачу из списка выполняемых
@@ -146,6 +160,7 @@ class RecognizeThread:
 
     def _mark_task_as_failed(self, task_id: int):
         """Пометить задачу как завершенную с ошибкой"""
+        worker_log("recognize", f"Task {task_id} marked as failed", "warn")
         with write_session() as session:
             db_record = session.get(RecordingEntity, task_id)
             if db_record:
@@ -156,9 +171,10 @@ class RecognizeThread:
 
     def start(self):
         """Запуск потоков"""
+        self.started_at = datetime.now()
         self.watcher_thread = Daemon(self._watch)
         self.worker_thread = Daemon(self._worker_loop)
-        Logger.info(f"Recognition threads started with {self.max_workers} workers")
+        worker_log("recognize", f"Recognition threads started with {self.max_workers} workers")
 
     def stop(self):
         """Остановка потоков"""
@@ -172,7 +188,7 @@ class RecognizeThread:
         if self.worker_thread:
             self.worker_thread.thread.join(timeout=5)
 
-        Logger.info("Recognition threads stopped")
+        worker_log("recognize", "Recognition threads stopped")
 
     def is_processing(self) -> bool:
         """Проверка, выполняется ли обработка задачи"""
@@ -187,6 +203,24 @@ class RecognizeThread:
     def get_queue_size(self) -> int:
         """Возвращает размер очереди задач"""
         return self.task_queue.qsize()
+
+    def status(self) -> dict:
+        with self.lock:
+            active = list(self.current_tasks.keys())
+        watcher = self.watcher_thread.thread if self.watcher_thread else None
+        return {
+            "available": True,
+            "running": bool(watcher and watcher.is_alive() and not self.shutdown_event.is_set()),
+            "queue": self.task_queue.qsize(),
+            "active": len(active),
+            "active_tasks": active,
+            "max_workers": self.max_workers,
+            "processed": self.processed_count,
+            "failed": self.failed_count,
+            "last_error": self.last_error,
+            "last_activity": self.last_activity.isoformat() if self.last_activity else None,
+            "started_at": self.started_at.isoformat() if self.started_at else None,
+        }
 
 
 # Создаем экземпляр с 4 рабочими потоками

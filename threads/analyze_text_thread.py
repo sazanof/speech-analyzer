@@ -10,6 +10,7 @@ from sqlmodel import select, col
 
 from classes.logger import Logger
 from classes.settings import settings
+from classes.worker_logging import worker_log
 from database.database import write_session
 from entities.conversation_entity import ConversationEntity
 from models.recognizer_models import Utterance
@@ -27,6 +28,12 @@ class TaskProcessor:
         self.lock = Lock()
         self.analyzer = TextAnalyzer()
         self.is_running = True
+        self.current_tasks: dict[int, datetime] = {}
+        self.processed_count = 0
+        self.failed_count = 0
+        self.last_error: Optional[str] = None
+        self.last_activity: Optional[datetime] = None
+        self.started_at: datetime = datetime.now()
 
         for i in range(max_workers):
             worker = Thread(target=self._worker, daemon=True, name=f"Worker-{i}")
@@ -35,15 +42,25 @@ class TaskProcessor:
 
     def _worker(self):
         while self.is_running:
+            task = None
             try:
                 task = self.task_queue.get()
                 if task is None:
                     break
-
+                with self.lock:
+                    self.current_tasks[task] = datetime.now()
                 self._process_task(task)
-                self.task_queue.task_done()
             except Exception as e:
-                Logger.err(f"Error in worker: {e}")
+                with self.lock:
+                    self.failed_count += 1
+                    self.last_error = str(e)
+                worker_log("analyze", f"Error in worker: {e}", "warn")
+            finally:
+                if task is not None:
+                    with self.lock:
+                        self.current_tasks.pop(task, None)
+                        self.last_activity = datetime.now()
+                    self.task_queue.task_done()
 
     def _process_task(self, recording_id: int):
         with write_session() as session:
@@ -52,11 +69,15 @@ class TaskProcessor:
             try:
                 recording = session.get(RecordingEntity, recording_id)
                 if not recording:
-                    Logger.err(f"Recording {recording_id} not found")
+                    worker_log("analyze", f"Recording {recording_id} not found", "warn")
                     return
 
                 if recording.analysis_status != RecordingTaskStatus.NEW.value:
-                    Logger.warn(f"Recording {recording_id} has status {recording.analysis_status}, skipping")
+                    worker_log(
+                        "analyze",
+                        f"Recording {recording_id} has status {recording.analysis_status}, skipping",
+                        "debug",
+                    )
                     return
 
                 # Обновляем статус
@@ -91,7 +112,7 @@ class TaskProcessor:
 
                     analysis_results = self.analyzer.analyze_conversation_batch(utterances, dict_data)
 
-                    Logger.info(f"Analysis results for recording {recording_id}")
+                    worker_log("analyze", f"Analysis results for recording {recording_id}")
                     for key, res in analysis_results.items():
                         if res.matched_phrases:
                             pass
@@ -121,11 +142,17 @@ class TaskProcessor:
                 recording.analysis_end = datetime.now()
                 session.add(recording)
                 session.commit()
+                with self.lock:
+                    self.processed_count += 1
 
+                worker_log("analyze", f"Recording {recording_id} analysis finished")
                 self._notify_calls_web(recording_id)
 
             except Exception as e:
-                Logger.err(f"Error processing recording {recording_id}: {e}")
+                with self.lock:
+                    self.failed_count += 1
+                    self.last_error = str(e)
+                worker_log("analyze", f"Error processing recording {recording_id}: {e}", "warn")
                 # В случае ошибки помечаем запись как FAILED
                 if recording:
                     recording.analysis_status = RecordingTaskStatus.FAILED.value
@@ -147,6 +174,23 @@ class TaskProcessor:
                 client.post(url, json={"recording_id": recording_id}, headers=headers)
         except Exception as exc:
             Logger.warn(f"Cannot notify calls-web about recording {recording_id}: {exc}")
+
+    def status(self) -> dict:
+        with self.lock:
+            active = list(self.current_tasks.keys())
+        return {
+            "available": True,
+            "running": self.is_running,
+            "queue": self.task_queue.qsize(),
+            "active": len(active),
+            "active_tasks": active,
+            "max_workers": self.max_workers,
+            "processed": self.processed_count,
+            "failed": self.failed_count,
+            "last_error": self.last_error,
+            "last_activity": self.last_activity.isoformat() if self.last_activity else None,
+            "started_at": self.started_at.isoformat() if self.started_at else None,
+        }
 
     def add_task(self, recording_id: int):
         self.task_queue.put(recording_id)
