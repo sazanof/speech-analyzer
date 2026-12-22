@@ -10,6 +10,8 @@ from sqlmodel import Session, select
 from calls_web.database import get_session
 from calls_web.models import WebhookEvent
 from calls_web.services.novofon import handle_event
+from calls_web.services.outbound_webhook_worker import wake_outbound_webhook_worker
+from calls_web.services.outbound_webhooks import enqueue_for_event
 from calls_web.services.webhook_log import log_webhook
 from calls_web.settings import settings
 
@@ -117,7 +119,12 @@ def _dispatch(event_type: str, request: Request, payload: dict, session: Session
         event.processed_at = datetime.now()
         event.error = None
         session.add(event)
+        queued = 0
+        if call is not None:
+            queued = enqueue_for_event(session, event_type, call, payload)
         session.commit()
+        if queued:
+            wake_outbound_webhook_worker()
         log_webhook(
             event_type=event_type,
             payload=payload,

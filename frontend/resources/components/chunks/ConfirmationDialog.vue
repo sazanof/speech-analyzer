@@ -97,7 +97,7 @@ export default {
 
         _confirm(isActive) {
             this.$emit('on-dialog-confirm')
-            isActive = false
+            isActive.value = false
             this.close()
             this.resolvePromise(true)
         },

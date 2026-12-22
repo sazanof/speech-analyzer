@@ -47,3 +47,8 @@ class DictionaryUpdate(SQLModel):
     color: Optional[str] = None
     problem_score: Optional[int] = None
 
+class DictionaryImportResult(SQLModel):
+    created: int = 0
+    updated: int = 0
+    total: int = 0
+

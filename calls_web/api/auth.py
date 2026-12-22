@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, Request
+from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel
 from sqlmodel import Session
 
@@ -13,6 +13,7 @@ class LoginRequest(BaseModel):
     username: str
     password: str
     remember: bool = False
+    auth_mode: str = "auto"
 
 
 def _user_payload(user: User) -> dict:
@@ -42,7 +43,14 @@ def login(
     request: Request,
     session: Session = Depends(get_session),
 ):
-    user = authenticate(session, payload.username, payload.password)
+    user = authenticate(
+        session, payload.username, payload.password, auth_mode=payload.auth_mode
+    )
+    if not (user.is_moderator or user.is_admin):
+        raise HTTPException(
+            status_code=403,
+            detail="Нет доступа. Обратитесь к администратору.",
+        )
     request.session["user_id"] = user.id
     request.session["remember"] = payload.remember
     return {"success": True, "user": _user_payload(user), "authenticated": True}

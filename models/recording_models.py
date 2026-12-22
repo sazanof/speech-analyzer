@@ -21,5 +21,8 @@ class RecordingGet(BaseModel):
     updated:datetime|None = None
     recognize_start: datetime | None = None
     recognize_end: datetime | None  = None
+    recognize_attempts: int = 0
+    recognize_next_attempt_at: datetime | None = None
+    recognize_error: str | None = None
     analysis_start: datetime | None  = None
     analysis_end: datetime | None  = None

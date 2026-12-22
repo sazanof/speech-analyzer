@@ -4,11 +4,13 @@ import ModalDialog from '../chunks/ModalDialog.vue'
 import PageActions from '../chunks/PageActions.vue'
 import EmployeeSelect from '../chunks/EmployeeSelect.vue'
 import SearchPageItem from '../chunks/SearchPageItem.vue'
+import PageWrapper from '../chunks/PageWrapper.vue'
 import { createErrorNotification } from '../../js/helpers/notificationHelper.js'
 
 export default {
     name: 'SearchPage',
     components: {
+        PageWrapper,
         SearchPageItem,
         EmployeeSelect,
         PageActions,
@@ -20,9 +22,7 @@ export default {
             model: {},
             selectedEmployees: [],
             departmentsList: [],
-            virtualNumbers: [],
-            availableScenarios: [],
-            availableOperations: []
+            virtualNumbers: []
         }
     },
     computed: {
@@ -33,28 +33,32 @@ export default {
             return this.$store.getters['getConfig']
         },
         numbers() {
-            this.availableScenarios = []
-            this.availableOperations = []
-            return this.config.map(number => {
-                if (this.model.numbers.indexOf(number.id) > -1) {
-                    number.scenarios.map(sc => {
-                        this.availableScenarios.push({
-                            value: sc.id,
-                            title: sc.name
-                        })
-                        sc.operations.map(op => {
-                            this.availableOperations.push({
-                                value: op.operation_id,
-                                title: op.name
-                            })
-                        })
-                    })
-                }
-                return {
-                    value: number.id,
-                    title: number.number
-                }
-            })
+            return this.config.map(number => ({
+                value: number.id,
+                title: number.number
+            }))
+        },
+        selectedNumbers() {
+            const selected = this.model.numbers || []
+            return this.config.filter(number => selected.indexOf(number.id) > -1)
+        },
+        availableScenarios() {
+            return this.selectedNumbers.flatMap(number =>
+                number.scenarios.map(sc => ({
+                    value: sc.id,
+                    title: sc.name
+                }))
+            )
+        },
+        availableOperations() {
+            return this.selectedNumbers.flatMap(number =>
+                number.scenarios.flatMap(sc =>
+                    sc.operations.map(op => ({
+                        value: op.operation_id,
+                        title: op.name
+                    }))
+                )
+            )
         },
         hasId() {
             return this.model.id !== null
@@ -66,7 +70,7 @@ export default {
         try {
             const response = await axios.get('/admin/departments')
             this.departmentsList = response.data || []
-        } catch (e) {
+        } catch {
             this.departmentsList = []
         }
     },
@@ -134,7 +138,7 @@ export default {
 </script>
 
 <template>
-    <VSheet>
+    <PageWrapper>
         <PageActions>
             <VBtn
                 prepend-icon="mdi-plus"
@@ -150,6 +154,24 @@ export default {
                 class="mb-4">
                 {{ $t('All search filters are optional. Select employees, departments, numbers or a direction.') }}
             </VAlert>
+
+            <div class="text-body-small mb-2 opacity-70">
+                {{ $t('Base information') }}
+            </div>
+            <VDivider class="mb-4" />
+
+            <VTextField
+                v-model="model.name"
+                class="mb-2"
+                :label="$t('Name')" />
+            <VTextField
+                v-model="model.description"
+                class="mb-2"
+                :label="$t('Description')" />
+            <div class="text-body-small mt-4 mb-2 opacity-70">
+                {{ $t('Call information') }}
+            </div>
+            <VDivider class="mb-4" />
             <VAutocomplete
                 v-model="model.numbers"
                 autocomplete="off"
@@ -184,14 +206,6 @@ export default {
                 closable-chips
                 multiple
                 :items="availableOperations" />
-            <VTextField
-                v-model="model.name"
-                class="mb-2"
-                :label="$t('Name')" />
-            <VTextField
-                v-model="model.description"
-                class="mb-2"
-                :label="$t('Description')" />
             <VAutocomplete
                 v-model="model.departments"
                 autocomplete="off"
@@ -206,9 +220,13 @@ export default {
                 v-model="selectedEmployees"
                 :search-model="true"
                 @on-selected-ids-changed="model.employees = $event" />
+            <div class="text-body-small mt-4 mb-2 opacity-70">
+                {{ $t('Details') }}
+            </div>
+            <VDivider class="mb-4" />
             <VSelect
                 v-model="model.direction"
-                class="mb-2"
+                class="my-2"
                 :label="$t('Direction')"
                 clearable
                 :items="[
@@ -265,7 +283,7 @@ export default {
                 :item="item"
                 @on-search-edit-click="updateModel" />
         </VList>
-    </VSheet>
+    </PageWrapper>
 </template>
 
 <style scoped>

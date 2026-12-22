@@ -50,13 +50,34 @@ export default {
         }
     },
     watch: {
-        activeRecord: {
-            handler(record) {
-                if (record.playing === true && !this.opened) {
+        'activeRecord.url'(url, oldUrl) {
+            if (url === oldUrl || !this.opened) {
+                return
+            }
+            this.stamp = 0
+            this.audio.currentTime = 0
+            this.audio.src = url
+            this.total = this.activeRecord.duration
+            if (this.activeRecord.playing) {
+                this.onPlay()
+            }
+        },
+        'activeRecord.playing'(playing) {
+            if (!this.opened) {
+                if (playing) {
                     this.opened = true
                 }
-            },
-            deep: true
+                return
+            }
+            if (playing) {
+                if (this.audio.paused) {
+                    this.audio.src = this.url
+                    this.audio.volume = this.volume
+                    this.audio.play()
+                }
+            } else {
+                this.audio.pause()
+            }
         },
         opened() {
             this.total = this.activeRecord.duration
@@ -115,7 +136,7 @@ export default {
             this.mute = !this.mute
             this.audio.muted = this.mute
         },
-        onTimeUpdate(e) {
+        onTimeUpdate() {
             this.stamp = Math.round(this.audio.currentTime)
             //const percents = Math.round(100 * this.stamp / this.total)
             // this.percents = percents > 100 ? 100 : percents
@@ -142,25 +163,25 @@ export default {
         v-model="opened">
         <VCard rounded="0">
             <template #title>
-                {{ $t('Call record #{id}', {id: activeCall.id}) }}
+                {{ $t('Call record #{id}', {id: activeCall?.id}) }}
             </template>
             <template #append>
                 <VBtn
                     size="x-large"
                     prepend-icon="mdi-phone"
                     color="default"
-                    :text="activeCall.employee.full_name" />
+                    :text="activeCall?.employee?.full_name" />
                 <VBtn
                     size="x-large"
                     color="default"
                     variant="text"
                     readonly
-                    :icon="activeCall.direction === 'in' ? 'mdi-arrow-left' : 'mdi-arrow-right'" />
+                    :icon="activeCall?.direction === 'in' ? 'mdi-arrow-left' : 'mdi-arrow-right'" />
                 <VBtn
                     prepend-icon="mdi-account"
                     size="x-large"
                     color="default"
-                    :text="activeCall.contact_phone_number" />
+                    :text="activeCall?.contact_phone_number" />
             </template>
             <template #text>
                 <VCard

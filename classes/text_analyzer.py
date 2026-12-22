@@ -6,8 +6,14 @@ import pymorphy3
 from rapidfuzz import fuzz, process
 import re
 from functools import lru_cache
+from classes.term_normalizer import TermNormalizer
 from entities.dictionary_entity import DictionaryType
-from models.conversation_model import ConversationAnalysis, ConversationHighlight, ConversationModel
+from models.conversation_model import (
+    ConversationAnalysis,
+    ConversationCorrection,
+    ConversationHighlight,
+    ConversationModel,
+)
 from models.recognizer_models import Utterance
 
 logger = logging.getLogger(__name__)
@@ -27,6 +33,8 @@ class AnalysisResult(BaseModel):
     greetings: List[str] = Field(default_factory=list)
     other_matches: Dict[str, List[str]] = Field(default_factory=dict)
     highlights: List[ConversationHighlight] = Field(default_factory=list)
+    corrections: List[ConversationCorrection] = Field(default_factory=list)
+    corrected_text: Optional[str] = None
     text_with_highlights: Optional[str] = None
 
     def model_dump(self, *args, **kwargs):
@@ -36,6 +44,8 @@ class AnalysisResult(BaseModel):
             'greetings': self.greetings,
             'other_matches': self.other_matches,
             'highlights': [highlight.model_dump() for highlight in self.highlights],
+            'corrections': [correction.model_dump() for correction in self.corrections],
+            'corrected_text': self.corrected_text,
             'text_with_highlights': self.text_with_highlights
         }
 
@@ -302,9 +312,20 @@ class TextAnalyzer:
                                     for phrase in dictionary["phrases"]]
             }
 
-    def analyze_utterance(self, utterance: Utterance, dictionaries: List[Dict]) -> AnalysisResult:
-        """Улучшенный анализ высказывания с учетом морфологии"""
-        cache_key = f"{utterance.text}_{hash(str(dictionaries))}"
+    def analyze_utterance(
+            self,
+            utterance: Utterance,
+            dictionaries: List[Dict],
+            normalizer: Optional[TermNormalizer] = None,
+    ) -> AnalysisResult:
+        """Улучшенный анализ высказывания с учетом морфологии и терминов"""
+        correction = normalizer.apply(utterance.text) if normalizer else None
+        analysis_text = correction.corrected_text if correction else utterance.text
+        terms_signature = normalizer.signature if normalizer else ""
+        cache_key = (
+            f"{utterance.speaker}_{analysis_text}_"
+            f"{hash(str(dictionaries))}_{hash(terms_signature)}"
+        )
 
         if cache_key in self.analysis_cache:
             self.cache_hits += 1
@@ -312,6 +333,11 @@ class TextAnalyzer:
 
         self.cache_misses += 1
         result = AnalysisResult()
+        if correction:
+            result.corrected_text = correction.corrected_text
+            result.corrections = [
+                ConversationCorrection(**item.model_dump()) for item in correction.corrections
+            ]
 
         # Предварительная обработка словарей, если не сделана
         if not self.preprocessed_dictionaries:
@@ -330,8 +356,9 @@ class TextAnalyzer:
                 phrase_word_count = len(phrase.split())
                 threshold = 0.95 if phrase_word_count <= 2 else 0.9
 
-                found, match_type, positions = self.enhanced_analyzer.is_phrase_in_text(phrase, utterance.text,
-                                                                                        threshold)
+                found, match_type, positions = self.enhanced_analyzer.is_phrase_in_text(
+                    phrase, analysis_text, threshold
+                )
 
                 if found:
                     # ДЛЯ ПОДСВЕТКИ: добавляем только точные и нормализованные совпадения
@@ -340,7 +367,7 @@ class TextAnalyzer:
                         # Дополнительная проверка: убедимся, что это действительно полное совпадение
                         valid_match = True
                         for start_pos, end_pos in positions:
-                            found_text = utterance.text[start_pos:end_pos]
+                            found_text = analysis_text[start_pos:end_pos]
                             # Проверяем, что найденный текст соответствует фразе
                             if match_type == "exact":
                                 if found_text.lower() != phrase.lower():
@@ -356,11 +383,15 @@ class TextAnalyzer:
                         if valid_match:
                             matched.append(phrase)
                             for start_pos, end_pos in positions:
+                                original_start, original_end = (
+                                    correction.map_span(start_pos, end_pos)
+                                    if correction else (start_pos, end_pos)
+                                )
                                 result.highlights.append(
                                     ConversationHighlight(
                                         phrase=phrase,
-                                        start_pos=start_pos,
-                                        end_pos=end_pos,
+                                        start_pos=original_start,
+                                        end_pos=original_end,
                                         dictionary_name=dictionary["name"],
                                         dictionary_id=dictionary["id"],
                                         dictionary_color=dictionary["color"],
@@ -377,7 +408,7 @@ class TextAnalyzer:
             if matched:
                 result.matched_phrases[dictionary["id"]] = matched
 
-        # Создаем текст с подсветками
+        # Создаем текст с подсветками (позиции уже переведены в оригинал)
         if result.highlights:
             result.text_with_highlights = self.enhanced_analyzer.add_highlights_to_text(
                 utterance.text, result.highlights
@@ -393,24 +424,35 @@ class TextAnalyzer:
         return result
 
     # Остальные методы остаются без изменений
-    def analyze_conversation_batch(self, conversation: List[Dict | Utterance], dictionaries: List[Dict]) -> Dict[
-        str, AnalysisResult]:
+    def analyze_conversation_batch(
+            self,
+            conversation: List[Dict | Utterance],
+            dictionaries: List[Dict],
+            normalizer: Optional[TermNormalizer] = None,
+    ) -> Dict[str, AnalysisResult]:
         """Пакетный анализ разговора"""
         results = {}
 
         for utterance_dict in conversation:
             utterance = Utterance(**utterance_dict) if isinstance(utterance_dict, dict) else utterance_dict
-            results[f"{utterance.speaker}_{utterance.start_time}"] = self.analyze_utterance(utterance, dictionaries)
+            results[f"{utterance.speaker}_{utterance.start_time}"] = self.analyze_utterance(
+                utterance, dictionaries, normalizer
+            )
 
         logger.info(
             f"Cache stats: hits={self.cache_hits}, misses={self.cache_misses}, ratio={self.cache_hits / (self.cache_hits + self.cache_misses) if self.cache_hits + self.cache_misses > 0 else 0:.2f}")
 
         return results
 
-    def get_conversation_with_highlights(self, conversation: List[Dict | Utterance], dictionaries: List[Dict],
-                                         recording_id: int) -> List[ConversationModel]:
+    def get_conversation_with_highlights(
+            self,
+            conversation: List[Dict | Utterance],
+            dictionaries: List[Dict],
+            recording_id: int,
+            normalizer: Optional[TermNormalizer] = None,
+    ) -> List[ConversationModel]:
         """Быстрое получение разговора с подсветками"""
-        analyzed = self.analyze_conversation_batch(conversation, dictionaries)
+        analyzed = self.analyze_conversation_batch(conversation, dictionaries, normalizer)
         result = []
 
         for utterance_dict in conversation:
@@ -428,6 +470,8 @@ class TextAnalyzer:
                 analysis=ConversationAnalysis(
                     matched_phrases=analysis.matched_phrases,
                     highlights=analysis.highlights,
+                    corrections=analysis.corrections,
+                    corrected_text=analysis.corrected_text,
                 )
             ))
 

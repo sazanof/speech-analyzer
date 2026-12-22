@@ -1,6 +1,7 @@
 # services/task_processor.py
-from threading import Thread, Lock
-from queue import Queue
+import itertools
+from threading import Thread, RLock
+from queue import PriorityQueue
 from typing import Optional, List
 from datetime import datetime
 
@@ -9,6 +10,7 @@ from sqlalchemy import delete
 from sqlmodel import select, col
 
 from classes.logger import Logger
+from classes.recording_status import REANALYSIS_PRIORITY
 from classes.settings import settings
 from classes.worker_logging import worker_log
 from database.database import write_session
@@ -16,19 +18,26 @@ from entities.conversation_entity import ConversationEntity
 from models.recognizer_models import Utterance
 from entities.dictionary_entity import DictionaryEntity
 from entities.recording_entity import RecordingEntity
+from entities.term_entity import TermEntity
 from entities.enums.recording_task_status import RecordingTaskStatus
 from classes.text_analyzer import TextAnalyzer
+from classes.term_normalizer import TermNormalizer
 
 
 class TaskProcessor:
     def __init__(self, max_workers: int = 4):
         self.max_workers = max_workers
-        self.task_queue = Queue()
+        # PriorityQueue: меньший ключ обрабатывается первым, ручной переанализ
+        # получает отрицательный приоритет и обгоняет обычную очередь.
+        self.task_queue = PriorityQueue()
+        self.task_sequence = itertools.count()
         self.workers = []
-        self.lock = Lock()
+        # RLock: fetch_new_tasks вызывается под lock и сам добавляет задачи
+        self.lock = RLock()
         self.analyzer = TextAnalyzer()
         self.is_running = True
         self.current_tasks: dict[int, datetime] = {}
+        self.queued_tasks: set[int] = set()
         self.processed_count = 0
         self.failed_count = 0
         self.last_error: Optional[str] = None
@@ -44,10 +53,11 @@ class TaskProcessor:
         while self.is_running:
             task = None
             try:
-                task = self.task_queue.get()
+                _priority, _sequence, task = self.task_queue.get()
                 if task is None:
                     break
                 with self.lock:
+                    self.queued_tasks.discard(task)
                     self.current_tasks[task] = datetime.now()
                 self._process_task(task)
             except Exception as e:
@@ -97,6 +107,20 @@ class TaskProcessor:
                     "phrases": dict.phrases,
                 } for dict in dictionaries]
 
+                # Термины: приводим искажённые слова ASR к канону до разметки
+                terms: List[TermEntity] = session.exec(
+                    select(TermEntity).where(TermEntity.is_active == True)
+                ).all()
+                normalizer = TermNormalizer(
+                    [{
+                        "canonical": term.canonical,
+                        "aliases": term.aliases,
+                        "auto_match": term.auto_match,
+                        "is_active": term.is_active,
+                    } for term in terms],
+                    morph=self.analyzer.enhanced_analyzer.morph,
+                )
+
                 # Анализируем разговор
                 if recording.conversation:
                     # Преобразуем conversation в список Utterance
@@ -110,7 +134,9 @@ class TaskProcessor:
                         )
                         utterances.append(utterance)
 
-                    analysis_results = self.analyzer.analyze_conversation_batch(utterances, dict_data)
+                    analysis_results = self.analyzer.analyze_conversation_batch(
+                        utterances, dict_data, normalizer
+                    )
 
                     worker_log("analyze", f"Analysis results for recording {recording_id}")
                     for key, res in analysis_results.items():
@@ -120,7 +146,8 @@ class TaskProcessor:
                     conversation_with_highlights = self.analyzer.get_conversation_with_highlights(
                         utterances,
                         dict_data,
-                        recording_id=recording.id
+                        recording_id=recording.id,
+                        normalizer=normalizer,
                     )
                     # Здесь можно сохранить результаты анализа в БД
                     # Например, добавить поле analysis_results в RecordingEntity
@@ -140,6 +167,8 @@ class TaskProcessor:
                 # Обновляем статус после завершения
                 recording.analysis_status = RecordingTaskStatus.FINISHED.value
                 recording.analysis_end = datetime.now()
+                recording.analysis_priority = 0
+                recording.analysis_requested_at = None
                 session.add(recording)
                 session.commit()
                 with self.lock:
@@ -182,6 +211,7 @@ class TaskProcessor:
             "available": True,
             "running": self.is_running,
             "queue": self.task_queue.qsize(),
+            "queued_tasks": len(self.queued_tasks),
             "active": len(active),
             "active_tasks": active,
             "max_workers": self.max_workers,
@@ -192,8 +222,17 @@ class TaskProcessor:
             "started_at": self.started_at.isoformat() if self.started_at else None,
         }
 
-    def add_task(self, recording_id: int):
-        self.task_queue.put(recording_id)
+    def add_task(self, recording_id: int, priority: int = 0) -> bool:
+        """Добавляет задачу в очередь, не дублируя уже стоящие в ней.
+
+        priority > 0 — задача с приоритетом (ручной переанализ).
+        """
+        with self.lock:
+            if recording_id in self.queued_tasks or recording_id in self.current_tasks:
+                return False
+            self.queued_tasks.add(recording_id)
+        self.task_queue.put((-priority, next(self.task_sequence), recording_id))
+        return True
 
     def fetch_new_tasks(self):
         with write_session() as session:
@@ -202,11 +241,17 @@ class TaskProcessor:
                     select(RecordingEntity)
                     .where(RecordingEntity.recognize_status == RecordingTaskStatus.FINISHED.value)
                     .where(RecordingEntity.analysis_status == RecordingTaskStatus.NEW.value)
+                    # Ручной переанализ (analysis_priority > 0) идёт вне очереди.
+                    .order_by(RecordingEntity.analysis_priority.desc())
+                    .order_by(RecordingEntity.created.asc())
                     .limit(self.max_workers * 2)  # Берем в 2 раза больше задач, чем воркеров
                 ).all()
 
                 for recording in recordings:
-                    self.add_task(recording.id)
+                    self.add_task(
+                        recording.id,
+                        priority=recording.analysis_priority or 0,
+                    )
             except Exception as e:
                 Logger.err(f"Error fetching new tasks: {e}")
 
@@ -229,7 +274,28 @@ class TaskProcessor:
     def shutdown(self):
         self.is_running = False
         for _ in range(self.max_workers):
-            self.task_queue.put(None)
+            self.task_queue.put((0, next(self.task_sequence), None))
 
         for worker in self.workers:
             worker.join()
+
+
+# Активный процессор регистрируется в main.py. Через этот холдер роуты могут
+# поставить задачу в очередь сразу, не дожидаясь опроса БД (до 30 секунд).
+_processor: Optional[TaskProcessor] = None
+
+
+def set_task_processor(processor: Optional[TaskProcessor]) -> None:
+    global _processor
+    _processor = processor
+
+
+def enqueue_priority_task(recording_id: int) -> bool:
+    """Ставит переанализ в очередь немедленно и с приоритетом.
+
+    False — процессор не запущен (задачу всё равно заберёт фетчер из БД).
+    """
+    processor = _processor
+    if processor is None or not processor.is_running:
+        return False
+    return processor.add_task(recording_id, priority=REANALYSIS_PRIORITY)

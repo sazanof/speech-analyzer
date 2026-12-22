@@ -1,13 +1,13 @@
 <script>
 import CallsFilter from '../chunks/CallsFilter.vue'
 import 'chartjs-adapter-moment'
-import * as echarts from 'echarts'
-import { markRaw } from 'vue'
 import ChartItem from '../chunks/ChartItem.vue'
+import PageWrapper from '../chunks/PageWrapper.vue'
 
 export default {
     name: 'ChartPage',
     components: {
+        PageWrapper,
         ChartItem,
         CallsFilter
     },
@@ -47,38 +47,41 @@ export default {
 </script>
 
 <template>
-    <VEmptyState
-        v-if="noSearches"
-        :title="$t('No search models found')"
-        :text="$t('Create at least one search model to analyze statistics')">
-        <template #media>
-            <VIcon
-                :size="180"
-                icon="mdi-robot-dead-outline"
-                class="opacity-50" />
-        </template>
-        <template #actions>
-            <VBtn
-                :to="{name:'search'}"
-                size="x-large"
-                color="yellow-darken-2"
-                prepend-icon="mdi-plus"
-                :text="$t('Add search model')" />
-        </template>
-    </VEmptyState>
-    <VSheet
-        v-else
-        width="100%">
-        <CallsFilter
-            mode="chart"
-            @on-refresh-filter="$refs.chart?.refresh()"
-            @on-screenshot-click="takeScreenshot"
-            @on-apply-filter="onApplyFilterChart"
-            @update-filter="onFilterUpdate" />
-        <ChartItem
-            ref="chart"
-            :filter="filter" />
-    </VSheet>
+    <PageWrapper>
+        <VEmptyState
+            v-if="noSearches"
+            :title="$t('No search models found')"
+            :text="$t('Create at least one search model to analyze statistics')">
+            <template #media>
+                <VIcon
+                    :size="180"
+                    icon="mdi-robot-dead-outline"
+                    class="opacity-50" />
+            </template>
+            <template #actions>
+                <VBtn
+                    :to="{name:'search'}"
+                    size="x-large"
+                    color="yellow-darken-2"
+                    prepend-icon="mdi-plus"
+                    :text="$t('Add search model')" />
+            </template>
+        </VEmptyState>
+        <VSheet
+            v-else
+            color="transparent"
+            width="100%">
+            <CallsFilter
+                mode="chart"
+                @on-refresh-filter="$refs.chart?.refresh()"
+                @on-screenshot-click="takeScreenshot"
+                @on-apply-filter="onApplyFilterChart"
+                @update-filter="onFilterUpdate" />
+            <ChartItem
+                ref="chart"
+                :filter="filter" />
+        </VSheet>
+    </PageWrapper>
 </template>
 
 <style scoped>

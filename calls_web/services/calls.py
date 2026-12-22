@@ -13,6 +13,7 @@ from calls_web.models import (
     User,
     VirtualNumber,
 )
+from calls_web.services.speech import attach_speech_statuses
 
 
 def parse_date(value: Any, end_of_day: bool = False) -> Optional[datetime]:
@@ -141,7 +142,13 @@ def get_search(session: Session, user: User, search_id: Any) -> Search:
     return search
 
 
-def _build_query(session: Session, search: Search, payload: dict):
+def build_call_conditions(session: Session, search: Search, payload: dict | None = None) -> list:
+    """Условия выборки звонков по поисковой модели и переопределениям фильтра.
+
+    Используется и списком звонков, и отчётами, и аналитическими виджетами,
+    чтобы все разделы трактовали поисковую модель одинаково.
+    """
+    payload = payload or {}
     conditions = [Call.related_call_id.is_(None)]
 
     # Every scope is optional: a search can contain only employees, only a
@@ -227,6 +234,11 @@ def _build_query(session: Session, search: Search, payload: dict):
             duration_filter = or_(duration_filter, Call.total_time_duration.is_(None))
         conditions.append(duration_filter)
 
+    return conditions
+
+
+def _build_query(session: Session, search: Search, payload: dict):
+    conditions = build_call_conditions(session, search, payload)
     return select(Call).where(*conditions).order_by(Call.start_time.desc())
 
 
@@ -257,10 +269,12 @@ def paginated_calls(session: Session, user: User, payload: dict) -> dict:
     page = max(int(payload.get("page") or 1), 1)
     limit = max(int(payload.get("limit") or 25), 1)
     calls, _search, total = get_calls(session, user, payload)
+    data = [serialize_call(session, call) for call in calls]
+    attach_speech_statuses(data)
     last_page = max((total + limit - 1) // limit, 1)
     return {
         "current_page": page,
-        "data": [serialize_call(session, call) for call in calls],
+        "data": data,
         "first_page_url": None,
         "from": (page - 1) * limit + 1 if total else None,
         "last_page": last_page,

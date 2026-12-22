@@ -23,16 +23,8 @@ export default {
             events: [
                 'incoming', 'outgoing', 'start', 'end', 'finish', 'lost', 'record'
             ],
-            statuses: ['received', 'success', 'duplicate', 'failed']
+            statuses: [ 'received', 'success', 'duplicate', 'failed' ]
         }
-    },
-    async created() {
-        this.$store.commit('setTitle', this.$t('Webhook logs'))
-        await this.load()
-        this.startTimer()
-    },
-    unmounted() {
-        this.stopTimer()
     },
     watch: {
         interval() {
@@ -42,6 +34,14 @@ export default {
             if (value) this.startTimer()
             else this.stopTimer()
         }
+    },
+    async created() {
+        this.$store.commit('setTitle', this.$t('Webhook logs'))
+        await this.load()
+        this.startTimer()
+    },
+    unmounted() {
+        this.stopTimer()
     },
     methods: {
         startTimer() {
@@ -106,7 +106,7 @@ export default {
 </script>
 
 <template>
-    <VSheet class="pa-4">
+    <VSheet>
         <PageActions>
             <VBtn
                 prepend-icon="mdi-refresh"

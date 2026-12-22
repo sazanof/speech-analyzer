@@ -26,14 +26,6 @@ export default {
             }))
         }
     },
-    async created() {
-        this.$store.commit('setTitle', this.$t('Workers'))
-        await this.load()
-        this.startTimer()
-    },
-    unmounted() {
-        this.stopTimer()
-    },
     watch: {
         interval() {
             this.startTimer()
@@ -45,6 +37,14 @@ export default {
         selected() {
             this.loadLogs()
         }
+    },
+    async created() {
+        this.$store.commit('setTitle', this.$t('Workers'))
+        await this.load()
+        this.startTimer()
+    },
+    unmounted() {
+        this.stopTimer()
     },
     methods: {
         startTimer() {
@@ -86,7 +86,7 @@ export default {
                 })
                 this.logs = res.data.items || []
                 this.files = res.data.files || []
-            } catch (e) {
+            } catch {
                 this.logs = []
                 this.files = []
             }

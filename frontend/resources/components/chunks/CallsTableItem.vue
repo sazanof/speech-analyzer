@@ -1,5 +1,6 @@
 <script>
 import { convertSeconds } from '../../js/helpers/convertSeconds.js'
+import { speechStatusMeta } from '../../js/helpers/speechStatus.js'
 
 export default {
     name: 'CallsTableItem',
@@ -23,6 +24,18 @@ export default {
         },
         analyzeFinished() {
             return this.call.analyze_finished
+        },
+        speechStatus() {
+            if (this.call.speech_status) {
+                return this.call.speech_status
+            }
+            if (!this.hasSpeechId) {
+                return 'not_queued'
+            }
+            return this.analyzeFinished ? 'ready' : 'unknown'
+        },
+        speechStatusInfo() {
+            return speechStatusMeta(this.speechStatus)
         },
         hasRecord() {
             return this.call.call_record_file !== null
@@ -210,6 +223,16 @@ export default {
                     :text="call.tags[0].dictionary_name"
                     :color="call.tags[0].dictionary_color" />
             </VSheet>
+        </td>
+        <td>
+            <VChip
+                v-if="hasSpeechId"
+                :color="speechStatusInfo.color"
+                :prepend-icon="speechStatusInfo.icon"
+                :text="$t(speechStatusInfo.label)"
+                size="small"
+                density="comfortable"
+                variant="tonal" />
         </td>
         <td class="text-center">
             <VIcon

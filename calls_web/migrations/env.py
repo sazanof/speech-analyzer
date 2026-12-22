@@ -10,8 +10,13 @@ from calls_web.settings import settings
 config = context.config
 config.set_main_option("sqlalchemy.url", settings.DATABASE_URL)
 
-if config.config_file_name is not None:
-    fileConfig(config.config_file_name)
+if (
+    config.config_file_name is not None
+    and config.attributes.get("configure_logger", True)
+):
+    # disable_existing_loggers=False: иначе fileConfig отключает логгеры
+    # приложения (например calls_web.webhooks), созданные до миграций.
+    fileConfig(config.config_file_name, disable_existing_loggers=False)
 
 target_metadata = SQLModel.metadata
 

@@ -1,12 +1,8 @@
 <script>
 import debounce from '../../js/helpers/debounce.js'
-import SimpleBar from 'simplebar-vue'
 
 export default {
     name: 'EmployeeSelect',
-    components: {
-        SimpleBar
-    },
     props: {
         max: {
             type: Number,
@@ -14,7 +10,7 @@ export default {
         },
         filters: {
             type: Object,
-            default: {}
+            default: () => ({})
         },
         modelValue: {
             type: Object,
@@ -94,7 +90,7 @@ export default {
                 @update:model-value="updateSearch" />
         </template>
         <VSheet>
-            <SimpleBar style="max-height:300px">
+            <VSheet class="employee-list">
                 <VList
                     model-value:selected="selected"
                     selectable
@@ -131,7 +127,7 @@ export default {
                         </template>
                     </VListItem>
                 </VList>
-            </SimpleBar>
+            </VSheet>
         </VSheet>
     </VMenu>
     <VSheet
@@ -149,5 +145,8 @@ export default {
 </template>
 
 <style scoped>
-
+.employee-list {
+    max-height: 300px;
+    overflow-y: auto;
+}
 </style>

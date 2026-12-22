@@ -1,7 +1,6 @@
 <script>
 import ChartItem from './ChartItem.vue'
 import CallsTable from './CallsTable.vue'
-import SimpleBar from 'simplebar-vue'
 import ModalDialog from './ModalDialog.vue'
 import ConfirmationDialog from './ConfirmationDialog.vue'
 import SearchPageItem from './SearchPageItem.vue'
@@ -9,7 +8,7 @@ import SearchItemChips from './SearchItemChips.vue'
 
 export default {
     name: 'DashboardPanel',
-    components: { SearchItemChips, SearchPageItem, ConfirmationDialog, ModalDialog, CallsTable, ChartItem, SimpleBar },
+    components: { SearchItemChips, SearchPageItem, ConfirmationDialog, ModalDialog, CallsTable, ChartItem },
     props: {
         panel: {
             type: Object,
@@ -209,11 +208,11 @@ export default {
                         :height="height - offset"
                         :filter="filter" />
                     <VSheet v-else>
-                        <SimpleBar
-                            ref="simplebar"
+                        <VSheet
+                            class="panel-scroll"
                             :style="`height: ${height - offset}px`">
                             <CallsTable :calls="calls.data" />
-                        </SimpleBar>
+                        </VSheet>
                         <VPagination
                             v-if="calls"
                             v-model="page"
@@ -264,5 +263,7 @@ export default {
 </template>
 
 <style scoped>
-
+.panel-scroll {
+    overflow-y: auto;
+}
 </style>

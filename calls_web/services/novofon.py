@@ -161,7 +161,7 @@ def handle_event(session: Session, event_type: str, payload: dict) -> Optional[C
         if employee_id is not None:
             call.employee_id = employee_id
 
-        if call.call_status == "lost":
+        if call.call_status == "lost" and call.direction == "in":
             notify_lost_call(session, call)
 
     elif event_type == "lost":

@@ -165,6 +165,34 @@ class DashboardPanel(TimestampMixin, table=True):
     filter: Optional[dict] = Field(default=None, sa_column=Column(JSON))
 
 
+class AnalyticsDashboard(TimestampMixin, table=True):
+    __tablename__ = "analytics_dashboards"
+
+    id: Optional[int] = Field(default=None, primary_key=True)
+    user_id: int = Field(index=True)
+    name: str
+    order: int = Field(default=0)
+    is_default: bool = Field(default=False, sa_column=Column(Boolean, default=False))
+
+
+class AnalyticsWidget(TimestampMixin, table=True):
+    __tablename__ = "analytics_widgets"
+
+    id: Optional[int] = Field(default=None, primary_key=True)
+    dashboard_id: int = Field(index=True)
+    user_id: int = Field(index=True)
+    search_id: int = Field(index=True)
+    widget_type: str
+    title: Optional[str] = None
+    period_preset: str = Field(default="day")
+    period_days: int = Field(default=1)
+    bucket: Optional[str] = None
+    options: Optional[dict] = Field(default=None, sa_column=Column(JSON))
+    order: int = Field(default=0)
+    cols: int = Field(default=6)
+    rows: int = Field(default=9)
+
+
 class Call(TimestampMixin, table=True):
     __tablename__ = "calls"
 
@@ -220,6 +248,43 @@ class WebhookEvent(SQLModel, table=True):
     error: Optional[str] = Field(default=None, sa_column=Column(Text, nullable=True))
 
 
+class WebhookSubscription(TimestampMixin, table=True):
+    __tablename__ = "webhook_subscriptions"
+
+    id: Optional[int] = Field(default=None, primary_key=True)
+    user_id: int = Field(index=True, unique=True)
+    url: str = Field(default="")
+    events: Optional[list] = Field(default=None, sa_column=Column(JSON))
+    is_active: bool = Field(default=False, sa_column=Column(Boolean, nullable=False, default=False))
+
+
+class WebhookDelivery(TimestampMixin, table=True):
+    __tablename__ = "webhook_deliveries"
+    __table_args__ = (
+        UniqueConstraint(
+            "subscription_id", "event_type", "call_session_id", name="uq_webhook_delivery"
+        ),
+    )
+
+    id: Optional[int] = Field(default=None, primary_key=True)
+    subscription_id: int = Field(index=True)
+    user_id: int = Field(index=True)
+    event_type: str = Field(index=True)
+    call_session_id: int = Field(index=True)
+    call_id: Optional[int] = Field(default=None, index=True)
+    url: str
+    payload: dict = Field(sa_column=Column(JSON, nullable=False))
+    status: str = Field(default="pending", index=True)
+    attempts: int = Field(default=0)
+    max_attempts: int = Field(default=5)
+    next_attempt_at: Optional[datetime] = Field(default=None, index=True)
+    last_attempt_at: Optional[datetime] = None
+    delivered_at: Optional[datetime] = None
+    http_status: Optional[int] = None
+    last_error: Optional[str] = Field(default=None, sa_column=Column(Text, nullable=True))
+    response_excerpt: Optional[str] = Field(default=None, sa_column=Column(Text, nullable=True))
+
+
 class AppSetting(SQLModel, table=True):
     __tablename__ = "app_settings"
 
@@ -257,6 +322,31 @@ class JobRun(SQLModel, table=True):
     triggered_by_user_id: Optional[int] = None
 
 
+class Notification(TimestampMixin, table=True):
+    __tablename__ = "notifications"
+    __table_args__ = (
+        UniqueConstraint("dedupe_key", name="uq_notification_dedupe_key"),
+    )
+
+    id: Optional[int] = Field(default=None, primary_key=True)
+    channel: str = Field(default="email", index=True)
+    event_type: str = Field(index=True)
+    recipient: str = Field(index=True)
+    user_id: Optional[int] = Field(default=None, index=True)
+    subject: str
+    body: str = Field(sa_column=Column(Text, nullable=False))
+    payload: Optional[dict] = Field(default=None, sa_column=Column(JSON))
+    attachments: Optional[list] = Field(default=None, sa_column=Column(JSON))
+    status: str = Field(default="pending", index=True)  # pending | sending | sent | failed
+    attempts: int = 0
+    max_attempts: int = 5
+    dedupe_key: Optional[str] = None
+    last_error: Optional[str] = Field(default=None, sa_column=Column(Text, nullable=True))
+    next_attempt_at: Optional[datetime] = Field(default=None, index=True)
+    last_attempt_at: Optional[datetime] = None
+    sent_at: Optional[datetime] = None
+
+
 CALLS_TABLES = [
     User.__table__,
     Employee.__table__,
@@ -269,9 +359,14 @@ CALLS_TABLES = [
     Search.__table__,
     UserDashboard.__table__,
     DashboardPanel.__table__,
+    AnalyticsDashboard.__table__,
+    AnalyticsWidget.__table__,
     Call.__table__,
     WebhookEvent.__table__,
+    WebhookSubscription.__table__,
+    WebhookDelivery.__table__,
     AppSetting.__table__,
     ScheduledJob.__table__,
     JobRun.__table__,
+    Notification.__table__,
 ]

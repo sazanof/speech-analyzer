@@ -1,5 +1,4 @@
 import '@mdi/font/css/materialdesignicons.css'
-import 'simplebar-vue/dist/simplebar.min.css'
 import 'vuetify/styles'
 import { createVuetify } from 'vuetify'
 import { aliases, mdi } from 'vuetify/iconsets/mdi'
@@ -38,7 +37,8 @@ const vuetify = createVuetify({
             rounded: 'pill'
         },
         VAppBar: {
-            color: 'transparent',
+            rounded: 0,
+            border: 'b-md',
             elevation: 0,
             VBtn: {
                 color: 'default',
@@ -95,6 +95,16 @@ const vuetify = createVuetify({
         VBtn: {
             variant: 'flat',
             color: 'yellow-darken-2'
+        },
+        VNavigationDrawer: {
+            VListItem: {
+                class: 'pa-2 mt-2'
+            }
+        },
+        VBtnToggle: {
+            VBtn: {
+                rounded: 'default'
+            }
         },
         VSwitch: {
             color: 'yellow-darken-2'

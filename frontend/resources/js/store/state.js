@@ -20,6 +20,7 @@ export default {
     config: null,
     speech: {
         health: false,
-        dictionaries: []
+        dictionaries: [],
+        terms: []
     }
 }

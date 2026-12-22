@@ -1,5 +1,6 @@
 import json
 import logging
+import sys
 from datetime import datetime
 from logging.handlers import RotatingFileHandler
 from pathlib import Path
@@ -21,7 +22,11 @@ def _log_path() -> Path:
 
 
 def _ensure_handler() -> None:
-    if not settings.WEBHOOK_LOG_ENABLED or logger.handlers:
+    if not settings.WEBHOOK_LOG_ENABLED:
+        return
+    # Страховка: внешняя конфигурация logging могла отключить логгер.
+    logger.disabled = False
+    if logger.handlers:
         return
     path = _log_path()
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -68,6 +73,7 @@ def log_webhook(
         record["error"] = error[:4000]
     try:
         logger.info(json.dumps(record, ensure_ascii=False, default=str))
-    except Exception:
-        # Logging must never break webhook processing.
-        pass
+    except Exception as exc:
+        # Logging must never break webhook processing, but the reason should
+        # still be visible in container stderr.
+        print(f"webhook log error: {exc}", file=sys.stderr)

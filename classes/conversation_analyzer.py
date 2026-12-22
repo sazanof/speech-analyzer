@@ -11,6 +11,7 @@ from pydub import AudioSegment
 from urllib.parse import urlparse
 
 from classes.logger import Logger
+from classes.recognition_retry import RecognitionError, is_retryable_recognition_error
 from classes.settings import settings
 from models.recognizer_models import Utterance, ConversationAnalysis
 
@@ -82,6 +83,8 @@ class ConversationAnalyzer:
 
     def _download_from_url(self, url: str) -> str:
         """Скачивает файл по URL во временный файл и возвращает путь к нему."""
+        temp_path = None
+        response = None
         try:
             response = requests.get(
                 url,
@@ -105,7 +108,18 @@ class ConversationAnalyzer:
             self.temp_files.append(temp_path)
             return temp_path
         except Exception as e:
-            raise RuntimeError(f"Ошибка загрузки файла по URL: {e}")
+            if temp_path:
+                try:
+                    os.remove(temp_path)
+                except OSError:
+                    pass
+            raise RecognitionError(
+                f"Ошибка загрузки файла по URL: {e}",
+                retryable=is_retryable_recognition_error(e),
+            ) from e
+        finally:
+            if response is not None:
+                response.close()
 
     def _ensure_local_file(self, audio_source: Union[str, bytes]) -> str:
         """Обеспечивает наличие локального файла, обрабатывая как пути, так и URL."""

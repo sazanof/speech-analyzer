@@ -1,7 +1,6 @@
 <script>
 import LogoItem from '../chunks/LogoItem.vue'
 import ThemeSwitcher from '../chunks/ThemeSwitcher.vue'
-import SimpleBar from 'simplebar-vue'
 import SpeechHealth from '../chunks/SpeechHealth.vue'
 
 export default {
@@ -9,8 +8,7 @@ export default {
     components: {
         SpeechHealth,
         ThemeSwitcher,
-        LogoItem,
-        SimpleBar
+        LogoItem
     },
     data() {
         return {
@@ -54,104 +52,117 @@ export default {
 </script>
 
 <template>
-    <VLayout full-height>
-        <VNavigationDrawer
-            v-model="drawer"
-            rail
-            rail-width="56"
-            border="0"
-            elevation="0"
-            permanent
-            color="yellow-darken-2">
-            <template #prepend>
-                <LogoItem
-                    :size="56"
-                    fill="#313131"
-                    class="pa-1" />
-            </template>
-            <template #default>
+    <VNavigationDrawer
+        v-model="drawer"
+        border="e-md"
+        rounded="0"
+        rail
+        class="pa-2"
+        rail-width="64"
+        elevation="0"
+        permanent>
+        <template #prepend>
+            <LogoItem
+                :fill="$vuetify.theme.name === 'dark' ? 'rgba(255,255,255,0.6)' : 'rgb(53,53,53)'"
+                :size="46"
+                class="pa-0" />
+        </template>
+        <template #default>
+            <VList
+                class="px-1" density="compact"
+                nav>
                 <VListItem
-                    :to="{name:'dashboard'}"
-                    class="py-4"
+                    :to="{name:'analytics'}"
                     variant="text"
                     rounded
                     prepend-icon="mdi-view-dashboard" />
                 <VListItem
                     :to="{name:'calls'}"
-                    class="py-4"
                     variant="text"
                     rounded
                     prepend-icon="mdi-phone" />
                 <VListItem
                     :to="{name:'charts'}"
-                    class="py-4"
                     variant="text"
                     rounded
                     prepend-icon="mdi-chart-bar" />
                 <VListItem
+                    :to="{name:'reports'}"
+                    variant="text"
+                    rounded
+                    prepend-icon="mdi-chart-areaspline"
+                    :title="$t('Reports')" />
+                <VListItem
                     :to="{name:'numbers'}"
-                    class="py-4"
                     variant="text"
                     rounded
                     prepend-icon="mdi-dialpad" />
-            </template>
-            <template #append>
+            </VList>
+        </template>
+        <template #append>
+            <VList
+                class="px-1" density="compact"
+                nav>
                 <VListItem
                     v-if="isAdmin"
                     :to="{name:'settings'}"
-                    class="py-4"
                     variant="text"
                     rounded
                     prepend-icon="mdi-cog"
                     :title="$t('Settings')" />
                 <VListItem
                     :to="{name:'dictionaries'}"
-                    class="py-4"
                     variant="text"
                     rounded
                     prepend-icon="mdi-book-multiple" />
                 <VListItem
+                    :to="{name:'terms'}"
+                    variant="text"
+                    rounded
+                    prepend-icon="mdi-swap-horizontal" />
+                <VListItem
+                    :to="{name:'webhooks'}"
+                    variant="text"
+                    rounded
+                    prepend-icon="mdi-webhook"
+                    :title="$t('Webhooks')" />
+                <VListItem
                     :to="{name:'search'}"
-                    class="py-4"
                     variant="text"
                     rounded
                     prepend-icon="mdi-heart-search" />
-            </template>
-        </VNavigationDrawer>
-        <VAppBar color="transparent">
-            <template #title>
-                {{ title }}
-            </template>
-            <template #append>
-                <SpeechHealth class="mr-2" />
-                <ThemeSwitcher class="mr-2" />
-                <VMenu>
-                    <template #activator="{props, isActive}">
-                        <VChip
-                            class="mr-2"
-                            :text="fullName"
-                            v-bind="props"
-                            :append-icon="isActive ? 'mdi-chevron-up' : 'mdi-chevron-down'" />
-                    </template>
-                    <VList
-                        class="pa-0"
-                        rounded0>
-                        <VListItem
-                            prepend-icon="mdi-logout"
-                            :title="$t('Logout')"
-                            @click="logout" />
-                    </VList>
-                </VMenu>
-            </template>
-        </VAppBar>
-        <VMain>
-            <VSheet class="fill-height position-relative">
-                <SimpleBar class="position-absolute top-0 left-0 right-0 bottom-0">
-                    <RouterView />
-                </SimpleBar>
-            </VSheet>
-        </VMain>
-    </VLayout>
+            </VList>
+        </template>
+    </VNavigationDrawer>
+    <VAppBar color="default">
+        <template #title>
+            {{ title }}
+        </template>
+        <template #append>
+            <SpeechHealth class="mr-2" />
+            <ThemeSwitcher class="mr-2" />
+            <VMenu>
+                <template #activator="{props, isActive}">
+                    <VChip
+                        class="mr-2"
+                        :text="fullName"
+                        v-bind="props"
+                        :append-icon="isActive ? 'mdi-chevron-up' : 'mdi-chevron-down'" />
+                </template>
+                <VList
+                    class="pa-0"
+                    rounded0>
+                    <VListItem
+                        prepend-icon="mdi-logout"
+                        :title="$t('Logout')"
+                        @click="logout" />
+                </VList>
+            </VMenu>
+        </template>
+    </VAppBar>
+    <VMain>
+        <RouterView />
+    </VMain>
 </template>
 
 <style scoped>

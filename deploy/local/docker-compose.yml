@@ -1,0 +1,56 @@
+name: speech-analyzer-local
+
+services:
+  db:
+    image: postgres:17
+    environment:
+      POSTGRES_USER: ${DB_USER}
+      POSTGRES_PASSWORD: ${DB_PASSWORD}
+      POSTGRES_DB: ${DB_DB}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USER} -d ${DB_DB}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+
+  speech-analyzer:
+    image: docker.io/<dockerhub-user>/speech-analyzer:1.0.0
+    container_name: speech-analyzer-local
+    env_file:
+      - .env
+    environment:
+      # Внутри compose-сети БД всегда доступна как db:5432,
+      # независимо от значений DB_SERVER/DB_PORT в .env.
+      DB_SERVER: db
+      DB_PORT: "5432"
+      APP_PORT: "${APP_PORT:-8000}"
+    ports:
+      - "${APP_BIND:-127.0.0.1}:${APP_PORT:-8000}:${APP_PORT:-8000}"
+    volumes:
+      - whisper-cache:/app/whisper-cache
+      - logs:/app/logs
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: unless-stopped
+    init: true
+    stop_grace_period: 30s
+    healthcheck:
+      test: ["CMD", "python", "-c", "import os, urllib.request; urllib.request.urlopen('http://127.0.0.1:%s/health' % os.getenv('APP_PORT', '8000'))"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 120s
+    logging:
+      driver: json-file
+      options:
+        max-size: "20m"
+        max-file: "5"
+
+volumes:
+  postgres_data:
+  whisper-cache:
+  logs:

@@ -13,7 +13,7 @@ export default {
         },
         autoHeight: {
             type: Boolean,
-            default: true
+            default: false
         },
         height: {
             type: Number,
@@ -29,7 +29,9 @@ export default {
         return {
             firstLoad: true,
             chart: null,
-            chartData: {}
+            chartData: {},
+            resizeObserver: null,
+            resizeFrame: null
         }
     },
     computed: {
@@ -39,13 +41,9 @@ export default {
     },
     watch: {
         autoHeight() {
-            // this.$nextTick(() => {
-            //     if (this.autoHeight) {
-            //         this.updateHeight()
-            //     } else {
-            //         this.$refs.chart.$el.style.height = `${this.height}px`
-            //     }
-            // })
+            this.$nextTick(() => {
+                this.updateHeight()
+            })
         },
         filter: {
             deep: true,
@@ -61,14 +59,43 @@ export default {
             await this.createChart()
         })
     },
+    beforeUnmount() {
+        window.removeEventListener('resize', this.onWindowResize)
+        if (this.resizeFrame !== null) {
+            window.cancelAnimationFrame(this.resizeFrame)
+            this.resizeFrame = null
+        }
+        if (this.resizeObserver !== null) {
+            this.resizeObserver.disconnect()
+            this.resizeObserver = null
+        }
+        if (this.chart !== null) {
+            this.chart.dispose()
+            this.chart = null
+        }
+    },
     methods: {
         async refresh() {
             await this.getCharts()
         },
         resize() {
-            this.$nextTick(() => {
-                this.chart.resize()
+            this.scheduleResize()
+        },
+        scheduleResize() {
+            if (this.resizeFrame !== null) {
+                return
+            }
+            this.resizeFrame = window.requestAnimationFrame(() => {
+                this.resizeFrame = null
+                this.chart?.resize()
             })
+        },
+        onWindowResize() {
+            if (this.autoHeight) {
+                this.updateHeight()
+            } else {
+                this.scheduleResize()
+            }
         },
         takeScreenshot() {
             if (this.chart === null) return false
@@ -80,7 +107,7 @@ export default {
                     backgroundColor: '#fff'
                 })
                 link.click()
-            } catch (e) {
+            } catch {
                 // Silent
             }
         },
@@ -88,35 +115,35 @@ export default {
             if (this.$refs.chart !== undefined) {
                 if (this.chart === null) {
                     this.chart = markRaw(echarts.init(this.$refs.chart.$el))
-                    window.addEventListener('resize', () => {
-                        // this.updateHeight()
-                        this.chart.resize()
-                    })
+                    window.addEventListener('resize', this.onWindowResize)
+                    if (typeof ResizeObserver !== 'undefined') {
+                        this.resizeObserver = new ResizeObserver(() => this.scheduleResize())
+                        this.resizeObserver.observe(this.$refs.chart.$el)
+                    }
                 }
                 await this.getCharts()
                 this.updateHeight()
             }
         },
         updateHeight() {
-            if (this.$refs.chart?.$el !== undefined && this.$refs.chart?.$el !== null) {
-                console.log(`AH is ${this.autoHeight}`)
-                if (this.autoHeight) {
-                    const bounds = this.$refs.chart.$el.getBoundingClientRect()
-                    const height = window.innerHeight - bounds.top - 40
-                    this.$refs.chart.$el.style.height = `${height}px`
-                    this.$emit('on-height-calculate', parseInt(height))
-                    this.chart.resize()
-                } else {
-                    this.$refs.chart.$el.style.height = `${this.height}px`
-                }
+            if (this.$refs.chart?.$el === undefined || this.$refs.chart?.$el === null) {
+                return
             }
+            if (this.autoHeight) {
+                const bounds = this.$refs.chart.$el.getBoundingClientRect()
+                const height = Math.max(200, window.innerHeight - bounds.top - 40)
+                this.$refs.chart.$el.style.height = `${height}px`
+                this.$emit('on-height-calculate', parseInt(height))
+            } else {
+                this.$refs.chart.$el.style.height = `${this.height}px`
+            }
+            this.scheduleResize()
         },
         async getCharts() {
-            if (this.filter.hasOwnProperty('active_search_id'))
+            if (Object.hasOwn(this.filter, 'active_search_id'))
                 this.chartData = await this.$store.dispatch('getChartData', this.filter)
             if (this.chartData && this.chart !== null) {
                 this.chart.setOption(this.chartData, true)
-                console.log(this.chartData.series)
             }
         }
     }

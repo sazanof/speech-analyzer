@@ -28,7 +28,7 @@ export async function loadLocaleMessages(i18n, locale) {
     // load locale messages with dynamic import
     const messages = await import(
         /* webpackChunkName: "locale-[request]" */ `../lang/${locale.value}.json`
-        )
+    )
     // set locale and locale message
     i18n.global.setLocaleMessage(locale.value, messages.default)
     return i18n

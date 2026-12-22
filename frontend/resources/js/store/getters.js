@@ -49,5 +49,8 @@ export default {
     },
     getDictionaries(state) {
         return state.speech.dictionaries
+    },
+    getTerms(state) {
+        return state.speech.terms
     }
 }

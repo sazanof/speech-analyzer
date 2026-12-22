@@ -5,11 +5,14 @@ from threading import Event, Lock
 from typing import Optional
 from concurrent.futures import ThreadPoolExecutor
 
+from sqlalchemy import or_
 from sqlmodel import select, asc, col
 
 from classes.conversation_analyzer import ConversationAnalyzer
 from classes.daemon import Daemon
 from classes.logger import Logger
+from classes.recognition_retry import plan_recognition_retry
+from classes.settings import settings
 from classes.worker_logging import worker_log
 from database.database import write_session
 from entities.enums.recording_task_status import RecordingTaskStatus
@@ -62,10 +65,15 @@ class RecognizeThread:
             if free_workers <= 0:
                 return
 
+            now = datetime.now()
             new_tasks = session.exec(
                 select(RecordingEntity)
                 .where(
                     RecordingEntity.recognize_status == RecordingTaskStatus.NEW.value,
+                    or_(
+                        RecordingEntity.recognize_next_attempt_at.is_(None),
+                        RecordingEntity.recognize_next_attempt_at <= now,
+                    ),
                     col(RecordingEntity.id).not_in(current_task_ids) if current_task_ids else True
                 )
                 .order_by(asc(RecordingEntity.created))
@@ -101,6 +109,12 @@ class RecognizeThread:
 
                 db_record.recognize_status = RecordingTaskStatus.PENDING.value
                 db_record.recognize_start = datetime.now()
+                db_record.recognize_attempts = (db_record.recognize_attempts or 0) + 1
+                db_record.recognize_next_attempt_at = None
+                db_record.recognize_error = None
+                # Новый проход ASR делает прежний ручной переанализ неактуальным.
+                db_record.analysis_priority = 0
+                db_record.analysis_requested_at = None
                 session.add(db_record)
                 session.commit()
 
@@ -121,6 +135,9 @@ class RecognizeThread:
                     db_record.conversation = [u.model_dump() for u in analysis.utterances]
                     db_record.recognize_end = datetime.now()
                     db_record.recognize_status = RecordingTaskStatus.FINISHED.value
+                    db_record.recognize_attempts = 0
+                    db_record.recognize_next_attempt_at = None
+                    db_record.recognize_error = None
                     db_record.analysis_status = RecordingTaskStatus.NEW.value
                     session.add(db_record)
                     session.commit()
@@ -136,7 +153,7 @@ class RecognizeThread:
                 self.last_error = str(e)
                 self.last_activity = datetime.now()
             worker_log("recognize", f"Error processing task {task.id}: {e}", "warn")
-            self._mark_task_as_failed(task.id)
+            self._mark_task_failed_or_schedule_retry(task.id, e)
         finally:
             # Удаляем задачу из списка выполняемых
             with self.lock:
@@ -158,16 +175,41 @@ class RecognizeThread:
                 Logger.err(f"Error in worker loop: {str(e)}")
                 time.sleep(5)
 
-    def _mark_task_as_failed(self, task_id: int):
-        """Пометить задачу как завершенную с ошибкой"""
-        worker_log("recognize", f"Task {task_id} marked as failed", "warn")
+    def _mark_task_failed_or_schedule_retry(self, task_id: int, error: BaseException):
+        """Помечает задачу FAILED или планирует повтор при временной ошибке."""
+        attempts = 0
+        retry_at = None
         with write_session() as session:
             db_record = session.get(RecordingEntity, task_id)
-            if db_record:
-                db_record.recognize_end = datetime.now()
+            if not db_record:
+                worker_log("recognize", f"Task {task_id} not found for failure update", "warn")
+                return
+            attempts = db_record.recognize_attempts or 0
+            retry_at = plan_recognition_retry(attempts, error)
+            db_record.recognize_end = datetime.now()
+            db_record.recognize_error = str(error)
+            if retry_at is not None:
+                db_record.recognize_status = RecordingTaskStatus.NEW.value
+                db_record.recognize_next_attempt_at = retry_at
+            else:
                 db_record.recognize_status = RecordingTaskStatus.FAILED.value
-                session.add(db_record)
-                session.commit()
+                db_record.recognize_next_attempt_at = None
+            session.add(db_record)
+            session.commit()
+
+        if retry_at is not None:
+            worker_log(
+                "recognize",
+                f"Task {task_id} attempt {attempts}/{settings.RECOGNIZE_MAX_ATTEMPTS} "
+                f"failed, next attempt at {retry_at.isoformat(timespec='seconds')}",
+                "warn",
+            )
+        else:
+            worker_log(
+                "recognize",
+                f"Task {task_id} marked as failed after {attempts} attempt(s)",
+                "warn",
+            )
 
     def start(self):
         """Запуск потоков"""

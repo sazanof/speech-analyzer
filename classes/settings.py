@@ -9,6 +9,8 @@ from pydantic_settings import BaseSettings
 class Settings(BaseSettings):
     # Настройки БД с дефолтными значениями (для разработки)
     APP_MODE: str = "development"
+    APP_HOST: str = "0.0.0.0"
+    APP_PORT: int = 8000
     DB_USER: str = "postgres"
     DB_PASSWORD: str = "postgres"
     DB_SERVER: str = "localhost"
@@ -39,8 +41,14 @@ class Settings(BaseSettings):
     DOWNLOAD_CONNECT_TIMEOUT: int = 10
     DOWNLOAD_READ_TIMEOUT: int = 60
 
-    # Обратный callback в calls_web после завершения анализа
-    CALLS_WEB_URL: str = "http://127.0.0.1:8000"
+    # Повторные попытки распознавания при временных ошибках скачивания.
+    # RECOGNIZE_RETRY_DELAYS — задержки в секундах через запятую перед 2-й, 3-й... попыткой.
+    RECOGNIZE_MAX_ATTEMPTS: int = 4
+    RECOGNIZE_RETRY_DELAYS: str = "60,300,900"
+
+    # Обратный callback в calls_web после завершения анализа.
+    # Пусто — вычисляется из APP_PORT (http://127.0.0.1:<APP_PORT>).
+    CALLS_WEB_URL: str = ""
     CALLS_WEB_TOKEN: str = ""
     CALLS_WEB_TIMEOUT: int = 10
 
@@ -76,6 +84,11 @@ class Settings(BaseSettings):
             except ValueError:
                 networks.append(ip)  # для hostnames like localhost
         return networks
+
+    def model_post_init(self, __context) -> None:
+        # Если адрес не задан явно, calls-web доступен на том же порту, что и приложение.
+        if not self.CALLS_WEB_URL:
+            self.CALLS_WEB_URL = f"http://127.0.0.1:{self.APP_PORT}"
 
     # Автоматически создаем DSN строку
     @property

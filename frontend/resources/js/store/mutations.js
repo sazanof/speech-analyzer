@@ -67,6 +67,29 @@ export default {
     setCalls(state, calls) {
         state.calls = calls
     },
+    setCallSpeechStatus(state, { id, status }) {
+        const apply = (rows) => {
+            if (!Array.isArray(rows)) {
+                return false
+            }
+            for (const row of rows) {
+                if (row.id === id) {
+                    row.speech_status = status
+                    return true
+                }
+                if (apply(row.related)) {
+                    return true
+                }
+            }
+            return false
+        }
+        if (state.calls && state.calls.data) {
+            apply(state.calls.data)
+        }
+        if (state.activeCall && state.activeCall.id === id) {
+            state.activeCall.speech_status = status
+        }
+    },
     setActiveCall(state, call) {
         state.activeCall = call
     },
@@ -86,7 +109,7 @@ export default {
         state.speech.dictionaries = d
     },
     addDictionary(state, d) {
-        const index = state.speech.dictionaries.findIndex(_d => d.id === d.id)
+        const index = state.speech.dictionaries.findIndex(_d => _d.id === d.id)
         if (index > -1) {
             state.speech.dictionaries[index] = d
         } else {
@@ -95,5 +118,19 @@ export default {
     },
     deleteDictionary(state, id) {
         state.speech.dictionaries = state.speech.dictionaries.filter(d => d.id !== id)
+    },
+    setTerms(state, terms) {
+        state.speech.terms = terms
+    },
+    addTerm(state, term) {
+        const index = state.speech.terms.findIndex(item => item.id === term.id)
+        if (index > -1) {
+            state.speech.terms[index] = term
+        } else {
+            state.speech.terms.push(term)
+        }
+    },
+    deleteTerm(state, id) {
+        state.speech.terms = state.speech.terms.filter(item => item.id !== id)
     }
 }

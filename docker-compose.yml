@@ -5,9 +5,10 @@ services:
     env_file:
       - .env
     ports:
-      - "8000:8000"
+      - "${APP_PORT:-8000}:${APP_PORT:-8000}"
     environment:
       - APP_MODE=${APP_MODE:-development}
+      - APP_PORT=${APP_PORT:-8000}
       - DATABASE_URL=postgresql://${DB_USER}:${DB_PASSWORD}@db:${DB_PORT:-5432}/${DB_DB}
       - DB_SERVER=db  # в Docker сети используем имя сервиса
       - DB_PORT=${DB_PORT:-5432}
@@ -15,7 +16,6 @@ services:
       - ALLOWED_IPS=${ALLOWED_IPS}
       - TRUSTED_PROXIES=${TRUSTED_PROXIES}
       - CALLS_DATABASE_URL=postgresql://${DB_USER}:${DB_PASSWORD}@db:${DB_PORT:-5432}/${DB_DB}
-      - CALLS_SPEECH_ANALYZER_URL=http://127.0.0.1:8000
       - CALLS_ENABLE_SCHEDULER=${CALLS_ENABLE_SCHEDULER:-true}
       - CALLS_AUTH_MODE=${CALLS_AUTH_MODE:-local}
       - CALLS_NOVOFON_ALLOWED_IPS=${CALLS_NOVOFON_ALLOWED_IPS:-}
@@ -28,7 +28,7 @@ services:
       - webhook-logs:/app/logs
     restart: unless-stopped
     healthcheck:
-      test: [ "CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')" ]
+      test: [ "CMD", "python", "-c", "import os, urllib.request; urllib.request.urlopen('http://localhost:%s/health' % os.getenv('APP_PORT', '8000'))" ]
       interval: 30s
       timeout: 10s
       retries: 3

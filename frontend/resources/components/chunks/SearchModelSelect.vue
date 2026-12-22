@@ -37,6 +37,7 @@ export default {
     <VMenu>
         <template #activator="{props, isActive}">
             <VBtn
+                size="small"
                 rounded="pill"
                 prepend-icon="mdi-account-multiple"
                 :text="activeSearch?.name"

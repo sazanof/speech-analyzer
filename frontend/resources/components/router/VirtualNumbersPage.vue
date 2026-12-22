@@ -1,11 +1,12 @@
 <script>
 import ModalDialog from '../chunks/ModalDialog.vue'
 import EmployeeSelect from '../chunks/EmployeeSelect.vue'
+import PageWrapper from '../chunks/PageWrapper.vue'
 import { createSuccessNotification } from '@/helpers/notificationHelper.js'
 
 export default {
     name: 'VirtualNumbersPage',
-    components: { EmployeeSelect, ModalDialog },
+    components: { EmployeeSelect, ModalDialog, PageWrapper },
     data() {
         return {
             numbers: [],
@@ -47,7 +48,7 @@ export default {
 </script>
 
 <template>
-    <VSheet class="pa-4">
+    <PageWrapper>
         <div class="text-h5">
             {{ $t('Virtual numbers and scenarios') }}
         </div>
@@ -154,7 +155,7 @@ export default {
                     @click="saveOperation" />
             </template>
         </ModalDialog>
-    </VSheet>
+    </PageWrapper>
 </template>
 
 <style scoped>

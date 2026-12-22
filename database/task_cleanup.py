@@ -26,14 +26,16 @@ class TaskCleanup:
     def reset_stuck_tasks():
         """Сбрасывает зависшие задачи при запуске приложения"""
         with write_session() as session:
-            # Сбрасываем зависшие задачи распознавания
+            # Сбрасываем только прерванные задачи распознавания: FAILED
+            # остаётся терминальным, иначе рестарт бесконечно повторял бы
+            # окончательно упавшие записи. Ручной повтор — отдельной кнопкой/API.
             session.exec(
                 update(RecordingEntity)
-                .where(col(RecordingEntity.recognize_status).in_([
-                    RecordingTaskStatus.PENDING.value,
-                    RecordingTaskStatus.FAILED.value
-                ]))
-                .values(recognize_status=RecordingTaskStatus.NEW.value)
+                .where(col(RecordingEntity.recognize_status) == RecordingTaskStatus.PENDING.value)
+                .values(
+                    recognize_status=RecordingTaskStatus.NEW.value,
+                    recognize_next_attempt_at=None,
+                )
             )
 
             # Сбрасываем зависшие задачи анализа

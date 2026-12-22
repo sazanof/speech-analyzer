@@ -6,11 +6,13 @@ from sqlmodel import Session, select
 
 from calls_web.database import session_scope
 from calls_web.models import Call, ScheduledJob
+from calls_web.services import ldap
 from calls_web.services.bitrix import BitrixClient, BitrixError
 from calls_web.services.novofon_api import sync_all
 from calls_web.services.reports import send_operator_workload, send_search_reports
 from calls_web.services.speech import enqueue_recording, sync_call_speech_data
 from calls_web.services.unique_lost import check_unique_lost
+from calls_web.settings import settings
 
 logger = logging.getLogger(__name__)
 
@@ -82,6 +84,15 @@ def _bitrix_sync():
             raise
 
 
+def _ldap_sync():
+    with session_scope() as session:
+        try:
+            return ldap.sync_users(session)
+        except ldap.LdapError as exc:
+            logger.warning("LDAP sync failed: %s", exc)
+            raise
+
+
 JOBS: dict[str, JobDefinition] = {
     "novofon.sync": JobDefinition(
         key="novofon.sync",
@@ -149,6 +160,16 @@ JOBS: dict[str, JobDefinition] = {
         handler=_bitrix_sync,
         timeout_seconds=1800,
     ),
+    "ldap.sync_users": JobDefinition(
+        key="ldap.sync_users",
+        title="Синхронизация LDAP",
+        description="Импорт пользователей из Active Directory и обновление профилей. Роли не меняются.",
+        default_cron="0 4 * * *",
+        handler=_ldap_sync,
+        timeout_seconds=1800,
+        # Включается при первом создании, только если LDAP реально настроен.
+        enabled_by_default=False,
+    ),
 }
 
 
@@ -159,13 +180,16 @@ def seed_jobs(session: Session) -> None:
             select(ScheduledJob).where(ScheduledJob.key == definition.key)
         ).first()
         if job is None:
+            enabled = definition.enabled_by_default
+            if definition.key == "ldap.sync_users":
+                enabled = settings.AUTH_MODE.lower() == "ldap" and settings.ldap_configured
             session.add(
                 ScheduledJob(
                     key=definition.key,
                     title=definition.title,
                     description=definition.description,
                     cron=definition.default_cron,
-                    enabled=definition.enabled_by_default,
+                    enabled=enabled,
                     timeout_seconds=definition.timeout_seconds,
                     allow_manual_run=definition.allow_manual_run,
                 )

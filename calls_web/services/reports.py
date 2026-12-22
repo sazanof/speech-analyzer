@@ -1,3 +1,4 @@
+import base64
 import logging
 from datetime import datetime, time
 
@@ -6,14 +7,14 @@ from sqlmodel import Session, select
 from calls_web.models import Call, Employee, Search, User
 from calls_web.services.calls import get_calls
 from calls_web.services.export import build_calls_xlsx
-from calls_web.services.notifications import send_mail
+from calls_web.services.notifications import enqueue_notification
 
 logger = logging.getLogger(__name__)
 
 
 def send_search_reports(session: Session) -> int:
     searches = session.exec(select(Search).where(Search.notifications.is_(True))).all()
-    sent = 0
+    queued = 0
     today = datetime.now()
     payload = {
         "active_search_id": None,
@@ -35,19 +36,29 @@ def send_search_reports(session: Session) -> int:
             logger.warning("Cannot build report for search %s: %s", search.id, exc)
             continue
         content = build_calls_xlsx(session, calls)
-        ok = send_mail(
-            user.email,
-            f"Отчёт по поиску: {search.name}",
-            f"Отчёт за {today.strftime('%d.%m.%Y')} во вложении.",
-            attachments=[("calls.xlsx", content, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")],
+        enqueue_notification(
+            session,
+            event_type="search_report",
+            recipient=user.email,
+            user_id=user.id,
+            subject=f"Отчёт по поиску: {search.name}",
+            body=f"Отчёт за {today.strftime('%d.%m.%Y')} во вложении.",
+            payload={"search_id": search.id},
+            attachments=[
+                {
+                    "filename": "calls.xlsx",
+                    "mime_type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                    "content_base64": base64.b64encode(content).decode("ascii"),
+                }
+            ],
         )
-        sent += int(ok)
-    return sent
+        queued += 1
+    return queued
 
 
 def send_operator_workload(session: Session) -> int:
     searches = session.exec(select(Search).where(Search.notifications.is_(True))).all()
-    sent = 0
+    queued = 0
     start = datetime.combine(datetime.now().date(), time.min)
     for search in searches:
         user = session.get(User, search.user_id)
@@ -67,6 +78,14 @@ def send_operator_workload(session: Session) -> int:
             incoming = len([call for call in calls if call.direction == "in"])
             outgoing = len([call for call in calls if call.direction == "out"])
             lines.append(f"{employee.full_name or employee.login}: in={incoming}, out={outgoing}")
-        if send_mail(user.email, f"Нагрузка операторов: {search.name}", "\n".join(lines)):
-            sent += 1
-    return sent
+        enqueue_notification(
+            session,
+            event_type="operator_workload",
+            recipient=user.email,
+            user_id=user.id,
+            subject=f"Нагрузка операторов: {search.name}",
+            body="\n".join(lines),
+            payload={"search_id": search.id},
+        )
+        queued += 1
+    return queued

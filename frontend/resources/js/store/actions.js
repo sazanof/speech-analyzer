@@ -4,7 +4,21 @@ window.axios = axios
 window.axios.defaults.headers.common['X-Requested-With'] = 'XMLHttpRequest'
 
 const ADMIN = '/admin/'
-const USER = '/user/'
+
+/**
+ * speech-analyzer отдаёт сущности напрямую (list/object), а некоторые
+ * admin-роуты — обёртку {success, data}. Приводим к единому виду.
+ */
+function unwrapSpeechResponse(response) {
+    const data = response?.data
+    if (Array.isArray(data)) {
+        return data
+    }
+    if (data && typeof data === 'object' && Object.prototype.hasOwnProperty.call(data, 'success')) {
+        return data.success ? data.data : null
+    }
+    return data ?? null
+}
 
 export default {
     async checkAuth({ commit }) {
@@ -15,7 +29,7 @@ export default {
             commit('setUser', res?.data?.user)
             commit('setIsAdmin', res?.data?.user.is_admin)
             commit('setIsModerator', res?.data?.user.is_moderator)
-        }).catch(e => {
+        }).catch(() => {
             commit('setAuthenticated', false)
             commit('setUser', null)
             commit('setIsAdmin', false)
@@ -24,9 +38,14 @@ export default {
             commit('setLoading', false)
         })
     },
-    async logIn({ commit }, { username, password, remember }) {
+    async logIn({ commit }, { username, password, remember, authMode }) {
         commit('setLoading', true)
-        const res = await axios.post('/auth/login', { username, password, remember }).finally(() => {
+        const res = await axios.post('/auth/login', {
+            username,
+            password,
+            remember,
+            auth_mode: authMode || 'auto'
+        }).finally(() => {
             commit('setLoading', false)
         })
         if (res) {
@@ -148,6 +167,16 @@ export default {
             return res.data
         }
     },
+    /** REPORTS */
+    async getReport({ commit }, { kind, payload }) {
+        commit('setLoading', true)
+        const res = await axios.post(`${ADMIN}reports/${kind}`, payload).finally(() => {
+            commit('setLoading', false)
+        })
+        if (res) {
+            return res.data
+        }
+    },
     async downloadStat({ commit }, filter) {
         commit('setLoading', true)
         const res = await axios.post(`${ADMIN}calls/download`, filter, {
@@ -234,6 +263,23 @@ export default {
             return res.data
         }
     },
+    async downloadCallPdf({ commit }, id) {
+        commit('setLoading', true)
+        const response = await axios.get(`${ADMIN}calls/${id}/pdf`, {
+            responseType: 'blob'
+        }).finally(() => {
+            commit('setLoading', false)
+        })
+        const href = URL.createObjectURL(new Blob([ response.data ], { type: 'application/pdf' }))
+        const link = document.createElement('a')
+        link.href = href
+        link.setAttribute('download', `call-${id}.pdf`)
+        document.body.appendChild(link)
+        link.click()
+        document.body.removeChild(link)
+        URL.revokeObjectURL(href)
+        return true
+    },
     async deletePanel({ commit, dispatch }, id) {
         commit('setLoading', true)
         const res = await axios.delete(`${ADMIN}panels/${id}`).finally(() => {
@@ -254,14 +300,26 @@ export default {
             return res.data
         }
     },
-    async getSpeechConversation({ state }, id) {
+    async getSpeechConversation(_, id) {
         const res = await axios.get(`${ADMIN}speech/conversations/${id}`)
         if (res) {
             return res.data
         }
     },
-    async analyzeConversation({ state }, id) {
+    async analyzeConversation(_, id) {
         const res = await axios.put(`${ADMIN}speech/conversations/${id}`)
+        if (res) {
+            return res.data
+        }
+    },
+    async retrySpeechRecognition(_, id) {
+        const res = await axios.post(`${ADMIN}speech/conversations/${id}/retry`)
+        if (res) {
+            return res.data
+        }
+    },
+    async getSpeechStatus(_, id) {
+        const res = await axios.get(`${ADMIN}speech/conversations/${id}/status`)
         if (res) {
             return res.data
         }
@@ -272,9 +330,7 @@ export default {
             commit('setLoading', false)
         })
         if (res) {
-            if (res.data.success) {
-                commit('setDictionaries', res.data.data)
-            }
+            commit('setDictionaries', unwrapSpeechResponse(res) || [])
             return res.data
         }
     },
@@ -290,36 +346,101 @@ export default {
         const res = await axios.post(`${ADMIN}speech/dictionaries`, data).finally(() => {
             commit('setLoading', false)
         })
-        if (res) {
-            if (res.data.success) {
-                commit('addDictionary', res.data.data)
-                return res.data
-            }
-
+        const dictionary = unwrapSpeechResponse(res)
+        if (dictionary) {
+            commit('addDictionary', dictionary)
         }
+        return res?.data
     },
     async patchDictionary({ commit }, data) {
         const res = await axios.patch(`${ADMIN}speech/dictionaries/${data.id}`, data).finally(() => {
             commit('setLoading', false)
         })
-        if (res) {
-            if (res.data.success) {
-                commit('addDictionary', res.data.data)
-                return res.data
-            }
-
+        const dictionary = unwrapSpeechResponse(res)
+        if (dictionary) {
+            commit('addDictionary', dictionary)
         }
+        return res?.data
     },
     async deleteDictionary({ commit }, id) {
         const res = await axios.delete(`${ADMIN}speech/dictionaries/${id}`).finally(() => {
             commit('setLoading', false)
         })
         if (res) {
-            if (res.data.success) {
-                commit('deleteDictionary', id)
-            }
+            commit('deleteDictionary', id)
+        }
+        return res?.data
+    },
+    async exportDictionaries() {
+        const res = await axios.get(`${ADMIN}speech/dictionaries/export`)
+        return unwrapSpeechResponse(res) || []
+    },
+    async importDictionaries({ commit }, data) {
+        commit('setLoading', true)
+        const res = await axios.post(`${ADMIN}speech/dictionaries/import`, data).finally(() => {
+            commit('setLoading', false)
+        })
+        return unwrapSpeechResponse(res)
+    },
+
+    /**
+     * TERMS: канонические термины и варианты ASR
+     */
+    async getTerms({ commit }) {
+        commit('setLoading', true)
+        const res = await axios.get(`${ADMIN}speech/terms`).finally(() => {
+            commit('setLoading', false)
+        })
+        if (res) {
+            commit('setTerms', unwrapSpeechResponse(res) || [])
             return res.data
         }
+    },
+    async addTerm({ commit }, data) {
+        const res = await axios.post(`${ADMIN}speech/terms`, data).finally(() => {
+            commit('setLoading', false)
+        })
+        const term = unwrapSpeechResponse(res)
+        if (term) {
+            commit('addTerm', term)
+        }
+        return res?.data
+    },
+    async patchTerm({ commit }, data) {
+        const res = await axios.patch(`${ADMIN}speech/terms/${data.id}`, data).finally(() => {
+            commit('setLoading', false)
+        })
+        const term = unwrapSpeechResponse(res)
+        if (term) {
+            commit('addTerm', term)
+        }
+        return res?.data
+    },
+    async deleteTerm({ commit }, id) {
+        const res = await axios.delete(`${ADMIN}speech/terms/${id}`).finally(() => {
+            commit('setLoading', false)
+        })
+        if (res) {
+            commit('deleteTerm', id)
+        }
+        return res?.data
+    },
+    async previewTerms({ commit }, text) {
+        commit('setLoading', true)
+        const res = await axios.post(`${ADMIN}speech/terms/preview`, { text }).finally(() => {
+            commit('setLoading', false)
+        })
+        return unwrapSpeechResponse(res)
+    },
+    async reanalyzeTerms({ commit }, recordingIds = null) {
+        commit('setLoading', true)
+        const res = await axios.post(
+            `${ADMIN}speech/terms/reanalyze`,
+            recordingIds ? { recording_ids: recordingIds } : {}
+        ).finally(() => {
+            commit('setLoading', false)
+        })
+        return unwrapSpeechResponse(res)
     },
 
     /**

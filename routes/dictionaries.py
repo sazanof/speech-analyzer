@@ -3,8 +3,17 @@ from fastapi import APIRouter, HTTPException
 from sqlmodel import select, update, col, delete
 from typing import List
 
+from classes.dictionary_transfer import export_dictionaries as build_dictionaries_export
+from classes.dictionary_transfer import import_dictionaries as apply_dictionaries_import
 from database.database import write_session
-from entities.dictionary_entity import DictionaryEntity, DictionaryCreate, DictionaryRead, DictionaryUpdate, DictionaryType
+from entities.dictionary_entity import (
+    DictionaryCreate,
+    DictionaryEntity,
+    DictionaryImportResult,
+    DictionaryRead,
+    DictionaryType,
+    DictionaryUpdate,
+)
 from entities.enums.recording_task_status import RecordingTaskStatus
 from entities.recording_entity import RecordingEntity
 from models.success_response import SuccessResponse
@@ -83,6 +92,31 @@ def read_dictionaries():
     with write_session() as session:
         try:
             return session.exec(select(DictionaryEntity)).all()
+        except Exception as e:
+            raise HTTPException(status_code=400, detail=str(e))
+
+
+@dictionaries.get("/export", response_model=List[DictionaryCreate])
+def export_dictionaries():
+    """Экспорт словарей в JSON-совместимый список (без id, ключ переноса — name)."""
+    with write_session() as session:
+        try:
+            return build_dictionaries_export(session)
+        except Exception as e:
+            raise HTTPException(status_code=400, detail=str(e))
+
+
+@dictionaries.post("/import", response_model=DictionaryImportResult)
+def import_dictionaries(_dictionaries: List[DictionaryCreate]):
+    """Импорт словарей: upsert по name, совпавшее название перезаписывается."""
+    with write_session() as session:
+        try:
+            return DictionaryImportResult(**apply_dictionaries_import(
+                session,
+                [dictionary.model_dump() for dictionary in _dictionaries],
+            ))
+        except ValueError as e:
+            raise HTTPException(status_code=400, detail=str(e))
         except Exception as e:
             raise HTTPException(status_code=400, detail=str(e))
 

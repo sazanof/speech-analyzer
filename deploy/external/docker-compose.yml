@@ -1,0 +1,37 @@
+name: speech-analyzer
+
+services:
+  speech-analyzer:
+    image: docker.io/<dockerhub-user>/speech-analyzer:1.0.0
+    container_name: speech-analyzer
+    env_file:
+      - .env
+    environment:
+      APP_PORT: "${APP_PORT:-8000}"
+    # Если PostgreSQL установлен на этом же хосте вне Docker,
+    # раскомментируйте extra_hosts и задайте DB_SERVER=host.docker.internal.
+    # extra_hosts:
+    #   - "host.docker.internal:host-gateway"
+    ports:
+      - "${APP_BIND:-127.0.0.1}:${APP_PORT:-8000}:${APP_PORT:-8000}"
+    volumes:
+      - whisper-cache:/app/whisper-cache
+      - logs:/app/logs
+    restart: unless-stopped
+    init: true
+    stop_grace_period: 30s
+    healthcheck:
+      test: ["CMD", "python", "-c", "import os, urllib.request; urllib.request.urlopen('http://127.0.0.1:%s/health' % os.getenv('APP_PORT', '8000'))"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 120s
+    logging:
+      driver: json-file
+      options:
+        max-size: "20m"
+        max-file: "5"
+
+volumes:
+  whisper-cache:
+  logs:

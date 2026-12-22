@@ -9,7 +9,7 @@ from classes.settings import settings
 class IPWhitelistMiddleware(BaseHTTPMiddleware):
     # The whitelist protects the speech-analyzer API, not the admin UI/auth/webhooks.
     # Webhooks have their own NOVOFON_ALLOWED_IPS check.
-    PROTECTED_PREFIXES = ("/recordings", "/dictionaries", "/conversations", "/tags")
+    PROTECTED_PREFIXES = ("/recordings", "/dictionaries", "/terms", "/conversations", "/tags")
 
     async def dispatch(self, request: Request, call_next):
         if not settings.ENABLE_IP_WHITELIST:

@@ -1,6 +1,9 @@
 <script>
+import PageWrapper from '../chunks/PageWrapper.vue'
+
 export default {
     name: 'SettingsPage',
+    components: { PageWrapper },
     created() {
         this.$store.commit('setTitle', this.$t('Settings'))
     }
@@ -8,7 +11,7 @@ export default {
 </script>
 
 <template>
-    <VSheet class="pa-4">
+    <PageWrapper>
         <VTabs
             color="yellow-darken-2"
             density="comfortable"
@@ -22,8 +25,16 @@ export default {
             <VTab
                 :to="{ name: 'settings.workers' }"
                 :text="$t('Workers')" />
+            <VTab
+                :to="{ name: 'settings.notifications' }"
+                :text="$t('Email notifications')" />
+            <VTab
+                :to="{ name: 'settings.users' }"
+                :text="$t('Users')" />
         </VTabs>
         <VDivider class="mb-4" />
-        <RouterView />
-    </VSheet>
+        <VSheet class="pa-4">
+            <RouterView />
+        </VSheet>
+    </PageWrapper>
 </template>

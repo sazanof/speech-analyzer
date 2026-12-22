@@ -55,7 +55,7 @@ export default {
                 id: this.call.id,
                 comment: this.comment
             })
-            if (res.hasOwnProperty('id')) {
+            if (Object.hasOwn(res, 'id')) {
                 this.callData = res
                 this.$store.commit('addNotification', createSuccessNotification(this.$t('Saved successfully')))
             }

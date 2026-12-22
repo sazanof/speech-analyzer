@@ -32,7 +32,7 @@ export default {
                 }
             }
         },
-        removeTag(i, v) {
+        removeTag(i) {
             this.list = this.list.filter((val, ind) => ind !== i)
         }
     }

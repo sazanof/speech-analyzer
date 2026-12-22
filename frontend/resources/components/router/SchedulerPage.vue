@@ -50,7 +50,7 @@ export default {
         async load() {
             this.loading = true
             try {
-                const [jobs, health] = await Promise.all([
+                const [ jobs, health ] = await Promise.all([
                     axios.get('/admin/scheduler/jobs'),
                     axios.get('/admin/scheduler/health')
                 ])
@@ -115,7 +115,7 @@ export default {
                 const res = await axios.get(`/admin/scheduler/jobs/${job.key}/runs?limit=50`)
                 this.runs = res.data
                 this.historyOpen = true
-            } catch (e) {
+            } catch {
                 this.$store.commit('addNotification', createErrorNotification(this.$t('Failed to load history')))
             }
         },
@@ -143,7 +143,7 @@ export default {
 </script>
 
 <template>
-    <VSheet class="pa-4">
+    <VSheet>
         <PageActions>
             <VBtn
                 prepend-icon="mdi-refresh"
@@ -174,7 +174,7 @@ export default {
 
         <VRow v-if="health" class="mb-4">
             <VCol cols="12" md="3">
-                <VCard variant="tonal">
+                <VCard variant="tonal" class="fill-height">
                     <VCardText>
                         <div class="text-caption">{{ $t('Scheduler') }}</div>
                         <div class="text-h6">{{ schedulerRunning ? $t('Running') : $t('Stopped') }}</div>
@@ -183,7 +183,7 @@ export default {
                 </VCard>
             </VCol>
             <VCol cols="12" md="3">
-                <VCard variant="tonal">
+                <VCard variant="tonal" class="fill-height">
                     <VCardText>
                         <div class="text-caption">{{ $t('Database') }}</div>
                         <div class="text-h6">{{ health.database?.ok ? 'OK' : $t('Error') }}</div>
@@ -191,7 +191,7 @@ export default {
                 </VCard>
             </VCol>
             <VCol cols="12" md="3">
-                <VCard variant="tonal">
+                <VCard variant="tonal" class="fill-height">
                     <VCardText>
                         <div class="text-caption">{{ $t('Speech analyzer') }}</div>
                         <div class="text-h6">{{ health.speech_analyzer?.success ? 'OK' : $t('Not configured') }}</div>
@@ -199,7 +199,7 @@ export default {
                 </VCard>
             </VCol>
             <VCol cols="12" md="3">
-                <VCard variant="tonal">
+                <VCard variant="tonal" class="fill-height">
                     <VCardText>
                         <div class="text-caption">Novofon</div>
                         <div class="text-h6">{{ health.novofon?.configured ? $t('Configured') : $t('Not configured') }}</div>
@@ -212,8 +212,7 @@ export default {
         <VCard
             v-for="job in jobs"
             :key="job.key"
-            class="mb-3"
-            variant="outlined">
+            variant="text" border="md" class="border-dashed mb-4">
             <VCardTitle class="d-flex align-center">
                 <VIcon
                     :color="job.enabled ? 'success' : 'grey'"

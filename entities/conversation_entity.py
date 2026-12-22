@@ -4,7 +4,6 @@ from sqlmodel import Field, JSON
 
 from entities.mixins.created_updated import TimeStampMixin
 from entities.mixins.id_column import IdColumnMixin
-from models.conversation_model import ConversationAnalysis
 
 
 class ConversationBase:
@@ -27,7 +26,7 @@ class ConversationBase:
     end_time:float = Field(
         nullable=True
     )
-    analysis: ConversationAnalysis = Field(
+    analysis: dict | None = Field(
         nullable=True,
         default=None,
         sa_type=JSON

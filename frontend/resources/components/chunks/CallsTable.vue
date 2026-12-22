@@ -62,6 +62,7 @@ export default {
                         <th>{{ $t('User') }}</th>
                         <th>{{ $t('Contact phone number') }}</th>
                         <th>{{ $t('Tags') }}</th>
+                        <th>{{ $t('Speech status') }}</th>
                         <th>{{ $t('Direction') }}</th>
                         <th>{{ $t('Is internal') }}</th>
                         <th>{{ $t('Start time') }}</th>

@@ -21,12 +21,24 @@ class ConversationHighlight(BaseModel):
     match_type: str
 
 
+class ConversationCorrection(BaseModel):
+    """Замена искажённого слова ASR на канонический термин."""
+
+    alias: str
+    canonical: str
+    start_pos: int
+    end_pos: int
+    match_type: str
+
+
 class ConversationAnalysis(BaseModel):
     matched_phrases: Dict[int, List[str]] = {}
     rude_words: List[str] = []
     greetings: List[str] = []
     other_matches: Dict[str, List[str]] = {}
     highlights: List[ConversationHighlight] = []
+    corrections: List[ConversationCorrection] = []
+    corrected_text: Optional[str] = None
     text_with_highlights: Optional[str] = None
 
 

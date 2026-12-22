@@ -7,6 +7,7 @@ from calls_web.database import get_session
 from calls_web.models import Call, User
 from calls_web.services.calls import chart_data, get_calls, paginated_calls, serialize_call
 from calls_web.services.export import build_calls_xlsx
+from calls_web.services.pdf import build_call_pdf
 
 router = APIRouter(prefix="/admin", tags=["calls"])
 
@@ -48,6 +49,23 @@ def download_calls(
         content=content,
         media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
         headers={"Content-Disposition": 'attachment; filename="calls.xlsx"'},
+    )
+
+
+@router.get("/calls/{call_id}/pdf")
+def download_call_pdf(
+    call_id: int,
+    session: Session = Depends(get_session),
+    _user: User = Depends(require_moderator),
+):
+    call = session.get(Call, call_id)
+    if call is None:
+        raise HTTPException(status_code=404, detail="Call not found")
+    content = build_call_pdf(session, call)
+    return Response(
+        content=content,
+        media_type="application/pdf",
+        headers={"Content-Disposition": f'attachment; filename="call-{call.id}.pdf"'},
     )
 
 

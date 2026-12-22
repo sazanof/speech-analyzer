@@ -2,10 +2,11 @@
 import CallsTable from '../chunks/CallsTable.vue'
 import CallsFilter from '../chunks/CallsFilter.vue'
 import NoSearches from '../chunks/NoSearches.vue'
+import PageWrapper from '../chunks/PageWrapper.vue'
 
 export default {
     name: 'CallsPage',
-    components: { NoSearches, CallsFilter, CallsTable },
+    components: { NoSearches, CallsFilter, CallsTable, PageWrapper },
     data() {
         return {
             page: 1,
@@ -71,7 +72,7 @@ export default {
             }
         },
         onContactsUpdated(contacts) {
-            if (this.calls && this.calls.hasOwnProperty('data')) {
+            if (this.calls && Object.hasOwn(this.calls, 'data')) {
                 const calls = this.calls.data.map(c => {
                     c.in_ = contacts.indexOf(c.contact_phone_number) > -1
                     return c
@@ -88,38 +89,54 @@ export default {
 </script>
 
 <template>
-    <NoSearches v-if="noSearches" />
-    <VSheet v-else>
-        <VSheet
-            class="d-flex align-center justify-center mb-4">
-            <!--            <SearchModelSelect class="mb-2" />-->
-            <CallsFilter
-                ref="filter"
-                mode="paginate"
-                @on-contacts-updated="onContactsUpdated"
-                @on-refresh-filter="onRefreshFilter"
-                @on-apply-filter="onApplyFilterChart"
-                @update-filter="onFilterUpdate" />
-        </VSheet>
-        <VSheet
-            v-if="calls"
-            class="pb-2">
-            <CallsTable
-                :calls="calls.data"
-                @on-contact-click="onContactClick" />
-        </VSheet>
-        <VSheet class="pagination pa-1">
-            <VPagination
+    <PageWrapper>
+        <NoSearches v-if="noSearches" />
+        <template v-else>
+            <VSheet
+                color="transparent"
+                class="d-flex align-center justify-space-between mb-4">
+                <!--            <SearchModelSelect class="mb-2" />-->
+                <CallsFilter
+                    ref="filter"
+                    mode="paginate"
+                    @on-contacts-updated="onContactsUpdated"
+                    @on-refresh-filter="onRefreshFilter"
+                    @on-apply-filter="onApplyFilterChart"
+                    @update-filter="onFilterUpdate" />
+                <VSheet class="pagination" color="transparent">
+                    <VPagination
+                        v-if="calls"
+                        v-model="page"
+                        size="small"
+                        color="default"
+                        class="mt-4"
+                        density="compact"
+                        :total-visible="10"
+                        :length="calls.last_page"
+                        @update:model-value="loadCalls" />
+                </VSheet>
+            </VSheet>
+            <VSheet
                 v-if="calls"
-                v-model="page"
-                color="default"
-                class="mt-4"
-                density="compact"
-                :total-visible="10"
-                :length="calls.last_page"
-                @update:model-value="loadCalls" />
-        </VSheet>
-    </VSheet>
+                class="pb-2">
+                <CallsTable
+                    :calls="calls.data"
+                    @on-contact-click="onContactClick" />
+            </VSheet>
+            <VSheet class="pagination" color="transparent">
+                <VPagination
+                    v-if="calls"
+                    v-model="page"
+                    size="small"
+                    color="default"
+                    class="mt-4"
+                    density="compact"
+                    :total-visible="10"
+                    :length="calls.last_page"
+                    @update:model-value="loadCalls" />
+            </VSheet>
+        </template>
+    </PageWrapper>
 </template>
 
 <style scoped lang="scss">

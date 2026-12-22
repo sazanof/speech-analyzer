@@ -1,6 +1,6 @@
 <script>
 import SearchModelSelect from './SearchModelSelect.vue'
-import { VDateInput } from 'vuetify/labs/VDateInput'
+import { VDateInput } from 'vuetify/components'
 import moment from 'moment'
 import { SearchType } from '../../js/helpers/SearchTypes.js'
 import FinishReasonSelect from './FinishReasonSelect.vue'
@@ -229,34 +229,45 @@ export default {
 </script>
 
 <template>
-    <VSheet class="d-flex align-center justify-center">
-        <VBtn
-            density="comfortable"
-            class="mr-4"
-            icon="mdi-reload"
-            @click="$emit('on-refresh-filter', filter)" />
+    <VSheet color="transparent" class="d-flex align-center justify-center">
         <SearchModelSelect @on-search-updated="onSearchUpdated" />
         <VBtn
+            size="small"
             density="comfortable"
-            class="ml-4"
+            class="mx-2"
+            variant="text"
+            color="default"
+            icon="mdi-reload"
+            @click="$emit('on-refresh-filter', filter)" />
+        <VBtn
+            variant="text"
+            color="default"
+            size="small"
+            density="comfortable"
             icon="mdi-filter"
             @click="opened = true" />
         <VBtnToggle
             v-if="mode === 'chart'"
             v-model="chartType"
             variant="outlined"
-            density="comfortable"
-            class="ml-4"
-            rounded="pill"
+            rounded="md"
+            density="compact"
+            class="mx-2"
             @update:model-value="$emit('update-filter', filter); $emit('on-apply-filter', filter)">
             <VBtn
+                size="small"
+                density="comfortable"
                 value="line"
                 icon="mdi-chart-line"
                 @click="stacked = false;$emit('update-filter', filter);" />
             <VBtn
+                size="small"
+                density="comfortable"
                 value="bar"
                 icon="mdi-chart-bar" />
             <VBtn
+                size="small"
+                density="comfortable"
                 value="scatter"
                 icon="mdi-dots-grid" />
         </VBtnToggle>
@@ -271,17 +282,21 @@ export default {
             @click="stacked = !stacked; $emit('update-filter', filter); $emit('on-apply-filter', filter)" />
         <VBtn
             v-if="mode==='chart'"
+            size="small"
+            variant="text"
+            color="default"
             density="comfortable"
             class="ml-4"
             icon="mdi-camera"
             @click.stop="takeScreenshot" />
-        <VBtn
-            class="ml-4"
-            variant="text"
-            color="default"
-            density="comfortable"
-            icon="mdi-content-save"
-            @click="saveSearch" />
+        <!--        <VBtn-->
+        <!--            size="small"-->
+        <!--            class="ml-4"-->
+        <!--            variant="text"-->
+        <!--            color="default"-->
+        <!--            density="comfortable"-->
+        <!--            icon="mdi-content-save"-->
+        <!--            @click="saveSearch" />-->
         <VBtn
             v-if="mode==='paginate'"
             class="ml-4"

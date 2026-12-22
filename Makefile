@@ -1,7 +1,34 @@
-.PHONY: build up down logs migrate update
+.PHONY: build up down logs migrate update image publish up-local logs-local up-external logs-external
+
+IMAGE ?= docker.io/your-dockerhub-user/speech-analyzer
+VERSION ?= $(shell git describe --tags --always --dirty)
 
 build:
 	docker-compose build
+
+image:
+	docker buildx build --platform linux/amd64 \
+		--build-arg APP_VERSION=$(VERSION) \
+		--build-arg GIT_REVISION=$(shell git rev-parse --short HEAD) \
+		-t $(IMAGE):$(VERSION) -t $(IMAGE):latest --load .
+
+publish:
+	docker buildx build --platform linux/amd64 \
+		--build-arg APP_VERSION=$(VERSION) \
+		--build-arg GIT_REVISION=$(shell git rev-parse --short HEAD) \
+		-t $(IMAGE):$(VERSION) -t $(IMAGE):latest --push .
+
+up-local:
+	docker compose -f deploy/local/docker-compose.yml up -d
+
+logs-local:
+	docker compose -f deploy/local/docker-compose.yml logs -f speech-analyzer
+
+up-external:
+	docker compose -f deploy/external/docker-compose.yml up -d
+
+logs-external:
+	docker compose -f deploy/external/docker-compose.yml logs -f speech-analyzer
 
 up:
 	docker-compose up -d
